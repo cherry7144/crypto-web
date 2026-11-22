@@ -1,0 +1,288 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>王欣的现货量化监控看板 2.3</title>
+<style>
+  :root {
+    --bg: #f6f3ee;
+    --card: #fffdf9;
+    --border: #e6dfd3;
+    --text: #3d352e;
+    --muted: #8c7f72;
+    --green: #15803d;
+    --green-bg: #dcfce7;
+    --red: #b91c1c;
+    --red-bg: #fee2e2;
+    --amber: #b45309;
+    --blue-bg: #f0f6ff;
+  }
+  * { box-sizing: border-box; margin: 0; padding: 0; }
+  body {
+    background: var(--bg); color: var(--text);
+    font-family: -apple-system, BlinkMacSystemFont, "PingFang SC", "Microsoft YaHei", sans-serif;
+    padding: 16px 22px; line-height: 1.45;
+  }
+  .container { max-width: 1200px; margin: 0 auto; }
+  .header {
+    display: flex; justify-content: space-between; align-items: center;
+    background: var(--card); border: 1.5px solid var(--border);
+    padding: 13px 20px; border-radius: 16px; margin-bottom: 16px;
+    box-shadow: 0 3px 12px rgba(61, 53, 46, 0.04); flex-wrap: wrap; gap: 12px;
+  }
+  .title-area { display: flex; align-items: center; gap: 12px; }
+  .logo-box {
+    width: 42px; height: 42px; border-radius: 12px;
+    background: linear-gradient(135deg, #3d352e, #5c5046);
+    display: flex; align-items: center; justify-content: center;
+    box-shadow: 0 3px 8px rgba(61, 53, 46, 0.16);
+  }
+  .title { font-size: 17px; font-weight: 800; letter-spacing: 0.3px; }
+  .subtitle { font-size: 12px; color: var(--muted); margin-top: 1px; }
+  .switch-badge { padding: 6px 16px; border-radius: 999px; font-weight: 700; font-size: 13.5px; }
+  .switch-red { background: var(--red-bg); color: var(--red); border: 1px solid #fca5a5; }
+  .switch-green { background: var(--green-bg); color: var(--green); border: 1px solid #86efac; }
+  .refresh-btn {
+    background: #3d352e; color: #fffdf9; border: none; padding: 7px 15px;
+    border-radius: 10px; cursor: pointer; font-size: 12.5px; font-weight: 600;
+  }
+  .refresh-btn:hover { opacity: 0.88; }
+  .section-title { font-size: 14px; font-weight: 800; margin: 14px 0 9px; display: flex; align-items: center; gap: 6px; color: #4a4037; }
+  .grid { display: grid; grid-template-columns: repeat(3, 1fr); gap: 14px; }
+  @media (max-width: 960px) { .grid { grid-template-columns: repeat(2, 1fr); } }
+  @media (max-width: 640px) { .grid { grid-template-columns: 1fr; } }
+  .card {
+    background: var(--card); border: 1.5px solid var(--border);
+    border-radius: 14px; padding: 13px 15px;
+    box-shadow: 0 3px 10px rgba(61, 53, 46, 0.03);
+    transition: transform 0.15s;
+  }
+  .card:hover { transform: translateY(-2px); }
+  .card.hit { border-color: #16a34a; box-shadow: 0 0 0 3px rgba(22, 163, 74, 0.12); }
+  .card-top { display: flex; justify-content: space-between; align-items: center; margin-bottom: 9px; }
+  .coin-name { font-size: 16px; font-weight: 800; }
+  .coin-tag { font-size: 11px; padding: 2px 7px; border-radius: 6px; background: #f1ece1; color: var(--muted); font-weight: 600; margin-left: 5px; }
+  .price { font-size: 17px; font-weight: 800; font-variant-numeric: tabular-nums; }
+  .row { display: flex; justify-content: space-between; align-items: center; font-size: 12.5px; padding: 5px 0; border-top: 1px dashed #ebe4d8; }
+  .label { color: var(--muted); }
+  .pill { padding: 1px 8px; border-radius: 6px; font-size: 11.5px; font-weight: 700; }
+  .pill-ok { background: var(--green-bg); color: var(--green); }
+  .pill-no { background: var(--red-bg); color: var(--red); }
+  .pill-neutral { background: #f3efe8; color: #786c60; }
+  .scalp-box {
+    margin-top: 8px; padding: 7px 10px; border-radius: 10px;
+    background: var(--blue-bg); border: 1px solid #dbeafe; font-size: 11.5px;
+  }
+  .scalp-hit { background: var(--green-bg); border-color: #86efac; }
+  .footer {
+    text-align: center; color: var(--muted); font-size: 12px; margin-top: 16px; padding: 10px 16px;
+    background: var(--card); border-radius: 12px; border: 1px solid var(--border);
+  }
+</style>
+</head>
+<body>
+<div class="container">
+  <div class="header">
+    <div class="title-area">
+      <div class="logo-box">
+        <svg width="25" height="25" viewBox="0 0 24 24" fill="none">
+          <path d="M5 10L4 4L9 7.5C10.8 7 13.2 7 15 7.5L20 4L19 10C20.2 11.5 20.5 13.5 20 15.5C19 18.8 15.8 20.5 12 20.5C8.2 20.5 5 18.8 4 15.5C3.5 13.5 3.8 11.5 5 10Z" fill="#FDE68A" stroke="#F59E0B" stroke-width="1.5" stroke-linejoin="round"/>
+          <path d="M8.5 13.5C9.2 12.8 10.3 12.8 11 13.5" stroke="#3D352E" stroke-width="1.6" stroke-linecap="round"/>
+          <path d="M13 13.5C13.7 12.8 14.8 12.8 15.5 13.5" stroke="#3D352E" stroke-width="1.6" stroke-linecap="round"/>
+          <path d="M10.8 16.2C11.4 16.8 12.6 16.8 13.2 16.2" stroke="#3D352E" stroke-width="1.5" stroke-linecap="round"/>
+        </svg>
+      </div>
+      <div>
+        <div class="title">现货量化监控看板 2.3 · 黄金匀称版</div>
+        <div class="subtitle">长线波段双哨兵 + 周末 1H 短线解痒雷达（纯现货零杠杆纪律）</div>
+      </div>
+    </div>
+    <div id="market-switch" class="switch-badge switch-red">⏳ 正在检测大盘总开关...</div>
+    <div style="display:flex;align-items:center;gap:10px;">
+      <span id="update-time" style="font-size:12px;color:var(--muted);">--</span>
+      <button class="refresh-btn" onclick="loadAll()">刷新行情</button>
+    </div>
+  </div>
+
+  <div class="section-title">🏛️ 压舱石主流仓（BTC / ETH / BNB）</div>
+  <div id="grid-major" class="grid"></div>
+
+  <div class="section-title">🚀 6 大海选山寨优等生（波段 + 1H短线双扫描）</div>
+  <div id="grid-alt" class="grid"></div>
+
+  <div class="footer">
+    🐾 交易铁律：大盘红灯时波段仓空仓喝茶；周末 1H 短线亮绿灯时仅限娱乐小仓练盘感（+6%止盈 / -3%铁血止损）。
+  </div>
+</div>
+
+<script>
+const MAJORS = [
+  { symbol: "BTCUSDT", name: "BTC", desc: "大饼 · 压舱石" },
+  { symbol: "ETHUSDT", name: "ETH", desc: "以太 · 压舱石" },
+  { symbol: "BNBUSDT", name: "BNB", desc: "平台币 · 压舱石" }
+];
+
+const ALTS = [
+  { symbol: "WLDUSDT", name: "WLD", desc: "AI 龙头" },
+  { symbol: "UNIUSDT", name: "UNI", desc: "DeFi 龙头" },
+  { symbol: "AAVEUSDT", name: "AAVE", desc: "借贷龙头" },
+  { symbol: "ARBUSDT", name: "ARB", desc: "L2 龙头" },
+  { symbol: "NEARUSDT", name: "NEAR", desc: "公链优等生" },
+  { symbol: "ONDOUSDT", name: "ONDO", desc: "RWA 龙头" }
+];
+
+const sleep = ms => new Promise(r => setTimeout(r, ms));
+
+async function fetchKlines(symbol, interval, limit) {
+  const endpoints = [
+    `https://data-api.binance.vision/api/v3/klines?symbol=${symbol}&interval=${interval}&limit=${limit}`,
+    `https://api.binance.com/api/v3/klines?symbol=${symbol}&interval=${interval}&limit=${limit}`
+  ];
+  for (const url of endpoints) {
+    try {
+      const res = await fetch(url);
+      if (!res.ok) continue;
+      const data = await res.json();
+      if (Array.isArray(data)) {
+        return data.map(k => ({
+          open: parseFloat(k[1]), high: parseFloat(k[2]),
+          low: parseFloat(k[3]), close: parseFloat(k[4]), vol: parseFloat(k[5])
+        }));
+      }
+    } catch (e) {}
+  }
+  throw new Error(`${symbol} 数据拉取失败`);
+}
+
+function calcMA(arr, n) {
+  if (arr.length < n) return null;
+  const slice = arr.slice(-n);
+  return slice.reduce((a, b) => a + b, 0) / n;
+}
+
+async function analyzeCoin(item) {
+  const d1 = await fetchKlines(item.symbol, "1d", 25);
+  const h4 = await fetchKlines(item.symbol, "4h", 25);
+  const h1 = await fetchKlines(item.symbol, "1h", 25);
+
+  const price = h1[h1.length - 1].close;
+  const d1Closes = d1.map(x => x.close);
+  const d1Ma20 = calcMA(d1Closes, 20);
+  const aboveD1 = price > d1Ma20;
+
+  const h4Closes = h4.map(x => x.close);
+  const h4Vols = h4.map(x => x.vol);
+  const h4Ma20 = calcMA(h4Closes, 20);
+  const above4H = price > h4Ma20;
+  const h4VolRatio = h4Vols[h4Vols.length - 1] / calcMA(h4Vols.slice(0, -1), 10);
+  const d1Chg = ((price - d1Closes[d1Closes.length - 2]) / d1Closes[d1Closes.length - 2]) * 100;
+  const antiChaseOk = d1Chg <= 12;
+  const swingReady = aboveD1 && above4H && h4VolRatio >= 1.5 && antiChaseOk;
+
+  const h1Closes = h1.map(x => x.close);
+  const h1Vols = h1.map(x => x.vol);
+  const h1Ma20Now = calcMA(h1Closes, 20);
+  const h1Ma20Prev = calcMA(h1Closes.slice(0, -1), 20);
+  const h1PrevClose = h1Closes[h1Closes.length - 2];
+  const h1VolRatio = h1Vols[h1Vols.length - 1] / calcMA(h1Vols.slice(0, -1), 10);
+  const h1Chg = ((price - h1PrevClose) / h1PrevClose) * 100;
+
+  const scalpCross = (h1PrevClose <= h1Ma20Prev) && (price > h1Ma20Now);
+  const scalpHit = scalpCross && h1VolRatio >= 2.0 && (h1Chg >= 1.0 && h1Chg <= 5.0);
+  const above1H = price > h1Ma20Now;
+
+  return {
+    ...item, price, d1Ma20, aboveD1, above4H, h4VolRatio, d1Chg, antiChaseOk, swingReady,
+    above1H, h1VolRatio, h1Chg, scalpHit
+  };
+}
+
+function renderCard(c, marketGreen) {
+  const swingSignal = (marketGreen && c.swingReady);
+  const cardHighlight = swingSignal || c.scalpHit ? "hit" : "";
+  const tp = (c.price * 1.06).toFixed(c.price < 10 ? 4 : 2);
+  const sl = (c.price * 0.97).toFixed(c.price < 10 ? 4 : 2);
+
+  return `
+    <div class="card ${cardHighlight}">
+      <div class="card-top">
+        <div>
+          <span class="coin-name">${c.name}</span>
+          <span class="coin-tag">${c.desc}</span>
+        </div>
+        <div class="price">$${c.price < 10 ? c.price.toFixed(4) : c.price.toFixed(2)}</div>
+      </div>
+
+      <div class="row">
+        <span class="label">日线生命线 (MA20: ${c.d1Ma20.toFixed(c.price < 10 ? 3 : 1)})</span>
+        <span class="pill ${c.aboveD1 ? 'pill-ok' : 'pill-no'}">${c.aboveD1 ? '站上多头' : '均线下方'}</span>
+      </div>
+      <div class="row">
+        <span class="label">4H突破与量能 (${c.h4VolRatio.toFixed(2)}x)</span>
+        <span class="pill ${(c.above4H && c.h4VolRatio >= 1.5) ? 'pill-ok' : 'pill-neutral'}">${c.above4H ? '站上4H' : '4H下方'} / ${c.h4VolRatio >= 1.5 ? '放量达标' : '缩量整理'}</span>
+      </div>
+      <div class="row">
+        <span class="label">防追高红线 (24h: ${c.d1Chg >= 0 ? '+' : ''}${c.d1Chg.toFixed(1)}%)</span>
+        <span class="pill ${c.antiChaseOk ? 'pill-ok' : 'pill-no'}">${c.antiChaseOk ? '安全区' : '涨幅过大'}</span>
+      </div>
+
+      <div class="scalp-box ${c.scalpHit ? 'scalp-hit' : ''}">
+        <div style="display:flex;justify-content:space-between;margin-bottom:3px;">
+          <span style="font-weight:800;color:#1d4ed8;">🎮 周末1H短线雷达</span>
+          <span style="font-weight:700;color:${c.scalpHit ? 'var(--green)' : (c.above1H ? 'var(--amber)' : 'var(--muted)')};">
+            ${c.scalpHit ? '⚡ 放量突破触发！' : (c.above1H ? '站上1H均线(量比' + c.h1VolRatio.toFixed(1) + 'x)' : '1H均线下方 · 喝茶')}
+          </span>
+        </div>
+        <div style="display:flex;justify-content:space-between;color:var(--muted);">
+          <span>1H量比: <b style="color:var(--text)">${c.h1VolRatio.toFixed(2)}x</b> (${c.h1Chg >= 0 ? '+' : ''}${c.h1Chg.toFixed(2)}%)</span>
+          <span>止盈 <b style="color:var(--green)">${tp}</b> / 止损 <b style="color:var(--red)">${sl}</b></span>
+        </div>
+      </div>
+    </div>
+  `;
+}
+
+async function loadAll() {
+  document.getElementById("update-time").innerText = "加载中...";
+  try {
+    const majorsData = [];
+    for (const m of MAJORS) {
+      majorsData.push(await analyzeCoin(m));
+      await sleep(120);
+    }
+
+    const btc = majorsData[0];
+    const eth = majorsData[1];
+    const marketGreen = btc.aboveD1 && eth.aboveD1;
+
+    const sw = document.getElementById("market-switch");
+    if (marketGreen) {
+      sw.className = "switch-badge switch-green";
+      sw.innerText = "🟢 大盘总开关：多头绿灯（允许波段出击）";
+    } else {
+      sw.className = "switch-badge switch-red";
+      sw.innerText = "🔴 大盘总开关：空头红灯（波段仓空仓喝茶）";
+    }
+    document.getElementById("grid-major").innerHTML = majorsData.map(c => renderCard(c, marketGreen)).join("");
+
+    const altsData = [];
+    for (const a of ALTS) {
+      altsData.push(await analyzeCoin(a));
+      await sleep(120);
+    }
+    document.getElementById("grid-alt").innerHTML = altsData.map(c => renderCard(c, marketGreen)).join("");
+
+    const now = new Date();
+    document.getElementById("update-time").innerText = "更新于 " + now.toTimeString().slice(0, 8);
+  } catch (e) {
+    document.getElementById("market-switch").innerText = "⚠️ 拉取失败：" + e.message;
+    document.getElementById("update-time").innerText = "请检查网络/代理";
+  }
+}
+
+loadAll();
+setInterval(loadAll, 60000);
+</script>
+</body>
+</html>

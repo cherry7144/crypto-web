@@ -1,0 +1,2104 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>QUANTUM HOLO-DECK // 量子全息交易指挥舱</title>
+<style>
+:root{--ice:#9fe8ff;--ice2:#5fd8ff;--white:#f4fdff;--amber:#ffb23e;--g:#5dffc8;--r:#ff6b81;
+  --dim:rgba(170,225,240,.55);--line:rgba(150,230,255,.20)}
+*{box-sizing:border-box;margin:0;padding:0}
+html,body{height:100%;overflow:hidden;background:#01050b;color:#dcf8ff;
+  font-family:'JetBrains Mono','SF Mono',Menlo,Consolas,'PingFang SC','Microsoft YaHei',monospace;font-size:12px}
+#gl,#fb{position:fixed;inset:0;width:100%;height:100%;display:block;cursor:grab;touch-action:none}
+#gl.drag{cursor:grabbing}
+#fb[hidden]{display:none}
+#hud{position:fixed;inset:0;pointer-events:none}
+#hud::before{content:'';position:absolute;inset:0;background:radial-gradient(ellipse at 50% 50%,transparent 60%,rgba(0,4,10,.55) 100%)}
+.fade{animation:fi 0.8s 0.2s both}
+@keyframes fi{from{opacity:0}to{opacity:1}}
+.frame{position:absolute;inset:10px;border:1px solid rgba(150,230,255,.08)}
+.frame i{position:absolute;width:18px;height:18px;border:2px solid rgba(150,230,255,.45)}
+.frame i:nth-child(1){left:-1px;top:-1px;border-right:0;border-bottom:0}
+.frame i:nth-child(2){right:-1px;top:-1px;border-left:0;border-bottom:0}
+.frame i:nth-child(3){left:-1px;bottom:-1px;border-right:0;border-top:0}
+.frame i:nth-child(4){right:-1px;bottom:-1px;border-left:0;border-top:0}
+
+.top{position:absolute;left:28px;right:28px;top:20px;display:flex;align-items:flex-start;justify-content:space-between}
+.brand small{display:block;font-size:9px;letter-spacing:.3em;color:var(--dim);margin-bottom:4px}
+.brand h1{font-size:26px;letter-spacing:.06em;font-weight:800;color:rgba(255,255,255,.95);text-shadow:0 0 18px rgba(130,225,255,.5)}
+.brand h1 em{font-style:normal;color:var(--amber)}
+.brand span{display:block;font-size:11px;letter-spacing:.2em;color:var(--ice);margin-top:3px;opacity:.85}
+.tabs{display:flex;gap:10px;margin-top:6px}
+
+/* 所有按钮: 半透明毛玻璃 */
+.tabs button,.viewbar button{pointer-events:auto;cursor:pointer;font:inherit;letter-spacing:.18em;
+  color:rgba(200,240,252,.65);background:rgba(140,225,255,.06);border:1px solid rgba(160,235,255,.18);
+  padding:9px 16px;backdrop-filter:blur(8px) saturate(140%);-webkit-backdrop-filter:blur(8px) saturate(140%);
+  transition:background .25s,border-color .25s,color .25s,box-shadow .25s}
+.tabs button{font-weight:700;font-size:12px}
+.tabs button:hover,.viewbar button:hover{color:#fff;border-color:rgba(170,240,255,.55);background:rgba(140,225,255,.13)}
+.tabs button.on,.viewbar button.on{color:#fff;border-color:rgba(170,240,255,.5);background:rgba(90,200,240,.15);
+  box-shadow:0 0 16px rgba(140,230,255,.16) inset,0 0 14px rgba(140,230,255,.12)}
+.live{font-size:12px;letter-spacing:.15em;color:var(--ice);margin-top:12px;text-align:right}
+.live b{display:inline-block;width:7px;height:7px;border-radius:50%;background:var(--g);margin-right:8px;box-shadow:0 0 10px var(--g);animation:blink 1.6s infinite}
+@keyframes blink{50%{opacity:.25}}
+.viewbar{position:absolute;left:50%;top:76px;transform:translateX(-50%);display:flex;gap:6px;align-items:center;font-size:9px;letter-spacing:.2em;color:var(--dim)}
+.viewbar button{padding:5px 10px;font-size:10px;letter-spacing:.14em}
+.viewbar .sep{width:1px;height:16px;background:var(--line);margin:0 6px}
+
+.col{position:absolute;top:116px;bottom:148px;width:clamp(290px,22vw,360px);display:flex;flex-direction:column;gap:12px;overflow-y:auto;overflow-x:hidden;scrollbar-width:none}
+.col::-webkit-scrollbar{display:none}
+.col.left{left:28px}.col.right{right:28px}
+.panel{position:relative;padding:12px 14px;
+  background:linear-gradient(160deg,rgba(110,210,240,.09),rgba(30,90,140,.04));
+  border:1px solid var(--line);backdrop-filter:blur(9px) saturate(140%);-webkit-backdrop-filter:blur(9px) saturate(140%);
+  box-shadow:inset 0 0 40px rgba(120,220,255,.04)}
+.panel::before{content:'';position:absolute;left:-1px;top:-1px;bottom:-1px;width:2px;background:linear-gradient(var(--ice),rgba(159,232,255,0))}
+.panel::after{content:'';position:absolute;right:-1px;top:-1px;width:14px;height:14px;border-top:2px solid var(--amber);border-right:2px solid var(--amber);opacity:.85}
+.ph{display:flex;justify-content:space-between;align-items:baseline;font-size:10.5px;letter-spacing:.16em;color:var(--ice);margin-bottom:8px}
+.ph small{font-size:11px;letter-spacing:.06em;color:#9fe3f0;white-space:nowrap;flex-shrink:0}
+.price{font-size:clamp(28px,2.6vw,40px);font-weight:800;color:#fff;text-shadow:0 0 20px rgba(140,230,255,.65)}
+.sub{margin:2px 0 6px;color:#c4eef5}
+.up{color:var(--g)}.down{color:var(--r)}.warn{color:var(--amber)}
+canvas.spark{width:100%;height:38px;display:block;margin:4px 0 6px}
+.row{display:flex;justify-content:space-between;gap:10px;padding:6px 0;border-bottom:1px dotted rgba(150,230,255,.18)}
+.row:last-child{border-bottom:0}
+.row span:first-child{color:var(--dim);letter-spacing:.06em}
+.row b{font-weight:700;color:#fff}
+
+/* 核心战情卡 (三大压舱主核同屏矩阵) */
+.core-grid{display:flex;flex-direction:column;gap:7px}
+.core-card{position:relative;padding:7px 9px;background:rgba(140,225,255,.04);border:1px solid rgba(150,230,255,.14);border-radius:2px;cursor:pointer;pointer-events:auto;transition:background .25s,border-color .25s,box-shadow .25s}
+.core-card:hover{background:rgba(140,225,255,.09);border-color:rgba(170,240,255,.45)}
+.core-card.active{border-color:var(--amber);background:linear-gradient(135deg,rgba(255,184,0,.10),rgba(56,189,248,.05));box-shadow:0 0 14px rgba(255,178,62,.15) inset,0 0 8px rgba(56,189,248,.1)}
+.card-head{display:flex;justify-content:space-between;align-items:center;font-size:10px;margin-bottom:2px}
+.card-head div{display:flex;align-items:center;gap:4px}
+.badge{display:inline-block;font-weight:700;font-size:9.5px;padding:1px 5px;border-radius:2px;letter-spacing:.06em}
+.badge.btc{color:#ffe28a;background:rgba(255,178,62,.22);border:1px solid rgba(255,184,0,.5)}
+.badge.eth{color:#a5f3fc;background:rgba(56,189,248,.22);border:1px solid rgba(56,189,248,.5)}
+.badge.bnb{color:#fef08a;background:rgba(234,179,8,.22);border:1px solid rgba(234,179,8,.5)}
+.c-sub{font-size:9px;color:var(--dim);letter-spacing:.06em}
+.c-fr{font-size:9px;color:#a5f3fc;letter-spacing:.02em}
+.card-body{display:flex;justify-content:space-between;align-items:baseline;margin-bottom:4px}
+.c-price{font-size:15px;font-weight:800;color:#fff;text-shadow:0 0 10px rgba(140,230,255,.45);letter-spacing:.02em}
+.c-chg{font-size:11px;font-weight:700;letter-spacing:.04em}
+.c-bar-wrap{display:flex;flex-direction:column;gap:2px}
+.c-power-bar{display:flex;height:3px;width:100%;background:rgba(255,255,255,.08);overflow:hidden;border-radius:1px}
+.c-power-bar .b-part{background:linear-gradient(90deg,#38bdf8,#7dd3fc);transition:width .5s;box-shadow:0 0 6px #38bdf8}
+.c-power-bar .a-part{background:linear-gradient(90deg,#ff7a3a,#ffb800);transition:width .5s;box-shadow:0 0 6px #ffb800}
+.c-bar-info{display:flex;justify-content:space-between;font-size:8.5px;color:var(--dim);letter-spacing:.06em}
+.c-bar-info b{font-weight:600}
+.c-bar-info .b-txt{color:#7dd3fc}
+.c-bar-info .a-txt{color:#fcd34d}
+
+.wall{margin-bottom:8px}
+.wall .t{display:flex;justify-content:space-between;align-items:center;font-size:11px}
+.wall .t .left-meta{display:flex;align-items:center;gap:6px}
+.wall .bar{height:3px;margin-top:3px;background:rgba(255,255,255,.07)}
+.wall .bar i{display:block;height:100%;transition:width .6s}
+.bid .bar i{background:linear-gradient(90deg,#3aa8ff,#9fe8ff);box-shadow:0 0 8px rgba(130,225,255,.6)}
+.ask .bar i{background:linear-gradient(90deg,#ff9a2e,#ffd27a);box-shadow:0 0 8px rgba(255,178,62,.6)}
+.bid .t .p{color:#a8ecff}.ask .t .p{color:#ffd08a}
+.list li{list-style:none;padding:5px 0 5px 12px;position:relative;color:#d2f6fb;line-height:1.5}
+.list li::before{content:'';position:absolute;left:0;top:11px;width:4px;height:4px;background:var(--amber);box-shadow:0 0 6px var(--amber)}
+.list b{color:var(--ice)}
+
+/* 面板 04 铁律锁单行保护 */
+.panel.opt .ph{gap:4px}
+.panel.opt .ph span{white-space:nowrap;font-size:10px;letter-spacing:.10em}
+.panel.opt .ph small{white-space:nowrap;font-size:11px;letter-spacing:.04em;flex-shrink:0}
+
+.bottom{position:absolute;left:28px;right:28px;bottom:20px;height:112px;display:flex;align-items:center;gap:20px;padding:0 20px;
+  background:linear-gradient(90deg,rgba(110,210,240,.08),rgba(30,90,140,.03));border:1px solid var(--line);
+  backdrop-filter:blur(9px);-webkit-backdrop-filter:blur(9px)}
+.bottom .rad{display:flex;align-items:center;gap:14px;flex:none}
+#radar{width:92px;height:92px;flex:none}
+.rinfo{font-size:11px;min-width:150px}
+.rinfo .t{color:var(--ice);letter-spacing:.18em;font-size:11px;margin-bottom:4px}
+.rinfo .row{padding:3px 0}
+#ecg{flex:1;height:64px;min-width:0}
+.bottom .r{text-align:right;white-space:nowrap}
+.bottom .r b{display:block;font-size:12px}
+.bottom .r span{color:var(--dim);font-size:10px;letter-spacing:.15em}
+.geo{position:absolute;left:50%;bottom:140px;transform:translateX(-50%);text-align:center;font-size:10px;letter-spacing:.3em;color:rgba(160,235,245,.65);white-space:nowrap}
+.geo b{color:#fff;font-weight:600}
+#eng.ok{color:var(--g)}#eng.warn{color:var(--amber)}
+
+@media (max-height:900px){canvas.spark{display:none}}
+@media (max-height:760px){.panel.opt{display:none}}
+@media (max-width:1100px){.col{display:none}.viewbar{display:none}}
+
+/* VWAP 均价行与偏离标签 */
+.c-vwap-row{display:flex;align-items:center;justify-content:space-between;gap:5px;font-size:9px;margin:2px 0 3px;padding:2px 6px;background:rgba(2,15,30,.45);border-radius:2px;border:1px solid rgba(56,189,248,.12)}
+.c-vwap-label{color:#80a8bf;letter-spacing:.02em}
+.c-vwap-val{color:#fff;font-weight:700;font-size:10px}
+.c-tag{font-size:8.5px;font-weight:700;padding:1px 4px;border-radius:2px;letter-spacing:.04em}
+.c-tag.neutral{color:#94a3b8;background:rgba(148,163,184,.14);border:1px solid rgba(148,163,184,.30)}
+.c-tag.up{color:#34d399;background:rgba(52,211,153,.15);border:1px solid rgba(52,211,153,.35)}
+.c-tag.warn{color:#f59e0b;background:rgba(245,158,11,.15);border:1px solid rgba(245,158,11,.35)}
+.c-tag.dn{color:#ff3b5c;background:rgba(255,59,92,.15);border:1px solid rgba(255,59,92,.35)}
+.c-taker-tag{font-weight:700;font-size:8.5px}
+.c-taker-tag.up{color:#34d399}
+.c-taker-tag.dn{color:#ff3b5c}
+.taker-bar{background:linear-gradient(90deg,#38bdf8,#34d399)!important}
+.taker-sell-bar{background:linear-gradient(90deg,#f43f5e,#fb7185)!important}
+
+/* 04 // 鲸鱼大额成交雷达样式 */
+.whale-list{display:flex;flex-direction:column;gap:3.5px;padding:2px 0}
+.whale-item{padding:5px 8px;background:linear-gradient(90deg,rgba(5,20,38,.80),rgba(2,10,22,.70));border:1px solid rgba(56,189,248,.16);border-radius:2px;display:flex;flex-direction:column;gap:2px;transition:all .25s ease}
+.whale-item.buy{border-left:3px solid #38bdf8;box-shadow:inset 0 0 14px rgba(56,189,248,.08)}
+.whale-item.sell{border-left:3px solid #ff3b5c;box-shadow:inset 0 0 14px rgba(255,59,92,.10)}
+.w-meta{display:flex;align-items:center;justify-content:space-between;font-size:10px}
+.w-dir{font-size:9px;font-weight:700;letter-spacing:.04em}
+.w-dir.buy{color:#38bdf8;text-shadow:0 0 8px rgba(56,189,248,.5)}
+.w-dir.sell{color:#ff3b5c;text-shadow:0 0 8px rgba(255,59,92,.5)}
+.w-time{font-size:8.5px;color:#7094a8}
+.w-data{display:flex;align-items:baseline;justify-content:space-between;font-size:11px}
+.w-price{color:#f8fafc;font-weight:700}
+.w-val{font-weight:800;letter-spacing:.02em}
+.w-val.buy{color:#7dd3fc}
+.w-val.sell{color:#ff6b84}
+
+/* 底部声呐 OI 样式 */
+.row b.oi{color:#38bdf8;text-shadow:0 0 10px rgba(56,189,248,.45)}
+
+</style>
+</head>
+<body>
+<canvas id="gl"></canvas>
+<canvas id="fb" hidden></canvas>
+
+<div id="hud">
+  <div class="frame"><i></i><i></i><i></i><i></i></div>
+
+  <header class="top fade">
+    <div class="brand">
+      <small>ORBITAL TRADE DIRECTORATE</small>
+      <h1>QUANTUM <em>HOLO-DECK</em></h1>
+      <span>量子全息交易指挥舱</span>
+    </div>
+    <nav class="tabs" id="tabs">
+      <button data-sym="BTC" class="on">BTC · 压舱主核</button>
+      <button data-sym="ETH">ETH · 生态引擎</button>
+      <button data-sym="BNB">BNB · 平台护盾</button>
+    </nav>
+    <div class="live"><b></b>LIVE · <span id="clock">--:--:--</span></div>
+  </header>
+
+  <div class="viewbar fade" id="viewbar">
+    VIEW
+    <button data-v="front">FRONT</button>
+    <button data-v="side">SIDE</button>
+    <button data-v="below">BELOW</button>
+    <button data-v="top">TOP</button>
+    <button data-v="orbit" class="on">ORBIT</button>
+    <span class="sep"></span>
+    <button data-v="sonar">SONAR SCAN</button>
+    <button data-v="pause">PAUSE</button>
+    <button data-v="ref">REFERENCE POSE</button>
+  </div>
+
+  <aside class="col left fade">
+    <section class="panel">
+      <div class="ph"><span>01 // TRINITY CORE MATRIX</span><small>三大主核战情</small></div>
+      <div class="core-grid" id="coreCards">
+        <!-- BTC 卡片 -->
+        <div class="core-card active" data-sym="BTC">
+          <div class="card-head">
+            <div><span class="badge btc">BTC</span><span class="c-sub">压舱主核</span></div>
+            <span class="c-fr" id="fr-BTC">费率 +0.0012%</span>
+          </div>
+          <div class="card-body">
+            <span class="c-price" id="p-BTC">$59,160.00</span>
+            <span class="c-chg up" id="chg-BTC">+3.85%</span>
+          </div>
+          <div class="c-vwap-row">
+            <span class="c-vwap-label">7日均价</span>
+            <span class="c-vwap-val" id="vwap-BTC">$61,458.00</span>
+            <span class="c-tag up" id="vtag-BTC">低吸区间 (-3.7%)</span>
+          </div>
+          <div class="c-bar-wrap">
+            <div class="c-power-bar">
+              <i class="b-part taker-bar" id="bar-taker-BTC" style="width:68%"></i>
+              <i class="a-part taker-sell-bar" id="bar-taker-sell-BTC" style="width:32%"></i>
+            </div>
+            <div class="c-bar-info">
+              <span class="b-txt">主动买盘 <b id="pct-taker-BTC">68.2%</b></span>
+              <span class="c-taker-tag up" id="tag-taker-BTC">真资金吃货</span>
+            </div>
+          </div>
+        </div>
+        <!-- ETH 卡片 -->
+        <div class="core-card" data-sym="ETH">
+          <div class="card-head">
+            <div><span class="badge eth">ETH</span><span class="c-sub">生态引擎</span></div>
+            <span class="c-fr" id="fr-ETH">费率 -0.0018%</span>
+          </div>
+          <div class="card-body">
+            <span class="c-price" id="p-ETH">$1,662.00</span>
+            <span class="c-chg up" id="chg-ETH">+3.95%</span>
+          </div>
+          <div class="c-vwap-row">
+            <span class="c-vwap-label">7日均价</span>
+            <span class="c-vwap-val" id="vwap-ETH">$1,785.50</span>
+            <span class="c-tag up" id="vtag-ETH">低吸区间 (-6.9%)</span>
+          </div>
+          <div class="c-bar-wrap">
+            <div class="c-power-bar">
+              <i class="b-part taker-bar" id="bar-taker-ETH" style="width:62%"></i>
+              <i class="a-part taker-sell-bar" id="bar-taker-sell-ETH" style="width:38%"></i>
+            </div>
+            <div class="c-bar-info">
+              <span class="b-txt">主动买盘 <b id="pct-taker-ETH">62.5%</b></span>
+              <span class="c-taker-tag up" id="tag-taker-ETH">真资金吃货</span>
+            </div>
+          </div>
+        </div>
+        <!-- BNB 卡片 -->
+        <div class="core-card" data-sym="BNB">
+          <div class="card-head">
+            <div><span class="badge bnb">BNB</span><span class="c-sub">平台护盾</span></div>
+            <span class="c-fr" id="fr-BNB">费率 +0.0006%</span>
+          </div>
+          <div class="card-body">
+            <span class="c-price" id="p-BNB">$539.50</span>
+            <span class="c-chg up" id="chg-BNB">+4.12%</span>
+          </div>
+          <div class="c-vwap-row">
+            <span class="c-vwap-label">7日均价</span>
+            <span class="c-vwap-val" id="vwap-BNB">$582.40</span>
+            <span class="c-tag up" id="vtag-BNB">低吸区间 (-7.4%)</span>
+          </div>
+          <div class="c-bar-wrap">
+            <div class="c-power-bar">
+              <i class="b-part taker-bar" id="bar-taker-BNB" style="width:48%"></i>
+              <i class="a-part taker-sell-bar" id="bar-taker-sell-BNB" style="width:52%"></i>
+            </div>
+            <div class="c-bar-info">
+              <span class="b-txt">主动买盘 <b id="pct-taker-BNB">47.8%</b></span>
+              <span class="c-taker-tag dn" id="tag-taker-BNB">主力分歧</span>
+            </div>
+          </div>
+        </div>
+      </div>
+    </section>
+    <section class="panel">
+      <div class="ph"><span>02 // DEEP LIQUIDITY WALLS</span><small>三大主核深水买盘</small></div>
+      <div id="bidList"></div>
+    </section>
+  </aside>
+
+  <aside class="col right fade">
+    <section class="panel">
+      <div class="ph"><span>03 // OVERHEAD RESISTANCE</span><small>三大主核上方抛压</small></div>
+      <div id="askList"></div>
+    </section>
+    <section class="panel opt">
+      <div class="ph"><span>04 // WHALE RADAR</span><small>鲸鱼大额成交雷达</small></div>
+      <div id="whaleList" class="whale-list">
+        <!-- 滚动列出最新 5 笔大单 -->
+      </div>
+    </section>
+  </aside>
+
+  <div class="geo fade">TERRA // 全球市场星盘 · ROT <b id="rot">000.0°</b> · <span id="eng">ENGINE · LOADING</span></div>
+
+  <footer class="bottom fade">
+    <div class="rad">
+      <canvas id="radar"></canvas>
+      <div class="rinfo">
+        <div class="t">SONAR · 声呐扫描</div>
+        <div class="row"><span>BID Σ</span><b class="up" id="bidSum">--</b></div>
+        <div class="row"><span>ASK Σ</span><b class="warn" id="askSum">--</b></div>
+        <div class="row"><span>买/卖比</span><b id="ratio">--</b></div>
+        <div class="row"><span>BTC 合约 OI</span><b class="oi" id="btcOI">$55.0 亿 (9.3万 BTC)</b></div>
+      </div>
+    </div>
+    <canvas id="ecg"></canvas>
+    <div class="r"><b id="status" class="up">● 连接中…</b><span>MARKET PULSE: <span id="bpm">85</span> BPM</span></div>
+  </footer>
+
+</div>
+
+<!-- ═════════ 脚本 1: 数据 / 时钟 / 面板 / 雷达 / 心电图 (不依赖 Three.js, 永远运行) ═════════ -->
+<script>
+(function(){
+'use strict';
+const $=s=>document.querySelector(s);
+const CFG={LIVE:true,REFRESH_MS:3000,BPM:85,EARTH_SPIN:0.12};
+const H=window.HOLO={CFG:CFG,sym:'BTC',data:null,paused:false,autoOrbit:true,viewReq:null,pulseReq:false,onData:null};
+
+/* 时钟: 最先启动 */
+function tick(){try{$('#clock').textContent=new Date().toTimeString().slice(0,8);}catch(e){}}
+tick();setInterval(tick,1000);
+
+const SNAP={
+  BTC:{price:59160.00,chg:3.85,vwap7d:61458.00,takerBuyPct:68.2,funding:0.0012,oi:55.27e8,vol:28.05e8,
+    bids:[[59150.00,22.4e4],[59145.00,18.2e4],[59138.00,14.6e4],[59130.00,9.8e4],[59120.00,7.5e4]],
+    asks:[[59165.00,26.8e4],[59172.00,19.5e4],[59180.00,15.1e4],[59190.00,10.2e4],[59200.00,8.4e4]]},
+  ETH:{price:1662.00,chg:3.95,vwap7d:1785.50,takerBuyPct:62.5,funding:-0.0018,oi:21.4e8,vol:15.6e8,
+    bids:[[1661.00,15.8e4],[1660.00,12.3e4],[1658.00,9.5e4],[1655.00,6.8e4],[1652.00,4.9e4]],
+    asks:[[1663.00,17.2e4],[1664.50,13.8e4],[1667.00,10.4e4],[1670.00,7.6e4],[1673.00,5.2e4]]},
+  BNB:{price:539.50,chg:4.12,vwap7d:582.40,takerBuyPct:47.8,funding:0.0006,oi:3.2e8,vol:2.1e8,
+    bids:[[539.00,8.6e4],[538.50,6.7e4],[537.80,5.1e4],[537.00,3.8e4],[536.20,2.5e4]],
+    asks:[[540.00,9.2e4],[540.80,7.4e4],[541.50,5.8e4],[542.50,4.1e4],[543.50,2.9e4]]}
+};
+
+let whaleTrades = [
+  { id: 'init-1', sym: 'BTC', side: 'sell', price: 59140.50, val: 185000, time: '16:08:12' },
+  { id: 'init-2', sym: 'ETH', side: 'buy',  price: 1664.80, val: 92000,  time: '16:07:58' },
+  { id: 'init-3', sym: 'BTC', side: 'buy',  price: 59138.20, val: 320000, time: '16:07:45' },
+  { id: 'init-4', sym: 'BNB', side: 'sell', price: 540.20,  val: 54000,  time: '16:07:22' },
+  { id: 'init-5', sym: 'BTC', side: 'sell', price: 59145.00, val: 210000, time: '16:07:05' }
+];
+const seenTradeIds = new Set(whaleTrades.map(t => t.id));
+
+const fmtP=n=>'$'+n.toLocaleString('en-US',{minimumFractionDigits:2,maximumFractionDigits:2});
+const fmtCN=n=>n>=1e8?'$'+(n/1e8).toFixed(2)+' 亿':n>=1e4?'$'+(n/1e4).toFixed(1)+' 万':'$'+n.toFixed(0);
+H.fmtP=fmtP;H.fmtCN=fmtCN;window.fmtP=fmtP;window.fmtCN=fmtCN;
+const DPR=Math.min(window.devicePixelRatio||1,2);
+
+let activeSym = 'BTC';
+let curDataMap = { BTC: SNAP.BTC, ETH: SNAP.ETH, BNB: SNAP.BNB };
+let hist = [], blips = [];
+const fb = {};
+
+/* ── 多节点高可用公共行情源 (按指定顺序自动容灾切换) ── */
+const SOURCES = [
+  { id: 'vision',    name: 'Binance Vision', base: 'https://data-api.binance.vision', type: 'binance' },
+  { id: 'api1',      name: 'Binance API1',   base: 'https://api1.binance.com',       type: 'binance' },
+  { id: 'api3',      name: 'Binance API3',   base: 'https://api3.binance.com',       type: 'binance' },
+  { id: 'api4',      name: 'Binance API4',   base: 'https://api4.binance.com',       type: 'binance' },
+  { id: 'coingecko', name: 'CoinGecko Public', url: 'https://api.coingecko.com/api/v3/simple/price?ids=bitcoin,ethereum,binancecoin&vs_currencies=usd&include_24hr_change=true', type: 'coingecko' }
+];
+let activeSourceIdx = 0;
+const futCache = {};
+
+async function getJSON(u, ms) {
+  const c = new AbortController(), t = setTimeout(() => c.abort(), ms || 2400);
+  try {
+    const r = await fetch(u, {
+      method: 'GET',
+      mode: 'cors',
+      credentials: 'omit',
+      cache: 'no-store',
+      signal: c.signal
+    });
+    if (!r.ok) throw new Error('HTTP ' + r.status);
+    return await r.json();
+  } finally {
+    clearTimeout(t);
+  }
+}
+
+async function fetchBinanceSource(base) {
+  const coins = ['BTC', 'ETH', 'BNB'];
+  // 1. 三大主核 24hr 行情 (含 VWAP 现货均价)
+  const tickers = await getJSON(base + '/api/v3/ticker/24hr?symbols=%5B%22BTCUSDT%22,%22ETHUSDT%22,%22BNBUSDT%22%5D', 2200);
+  const tMap = {};
+  (Array.isArray(tickers) ? tickers : [tickers]).forEach(t => { if (t && t.symbol) tMap[t.symbol] = t; });
+
+  // 2. 并发拉取三大主核前 20 档买卖盘口挂单深度
+  const depthPromises = coins.map(s => getJSON(base + '/api/v3/depth?symbol=' + s + 'USDT&limit=20', 2500).catch(() => null));
+  // 3. 并发拉取 1h K线计算真实 Taker 主动买入占比
+  const klinePromises = coins.map(s => getJSON(base + '/api/v3/klines?symbol=' + s + 'USDT&interval=1h&limit=1', 2500).catch(() => null));
+  // 4. 并发拉取 7d 日线数据计算 7D VWAP 中期真实市场成本 (7日成交额 / 7日成交量)
+  const kline7dPromises = coins.map(s => getJSON(base + '/api/v3/klines?symbol=' + s + 'USDT&interval=1d&limit=7', 2500).catch(() => null));
+  // 5. 并发拉取最新 30 笔市价成交监测鲸鱼大单
+  const tradePromises = coins.map(s => getJSON(base + '/api/v3/aggTrades?symbol=' + s + 'USDT&limit=30', 2500).catch(() => null));
+
+  const [depthResults, klineResults, kline7dResults, tradeResults] = await Promise.all([
+    Promise.all(depthPromises),
+    Promise.all(klinePromises),
+    Promise.all(kline7dPromises),
+    Promise.all(tradePromises)
+  ]);
+
+  const resMap = {};
+  const parseOrders = a => (a || []).map(x => [+x[0], +x[0] * +x[1]]).filter(x => x[0] > 0 && x[1] > 0);
+
+  // 处理鲸鱼大单
+  const newTrades = [];
+  coins.forEach((s, idx) => {
+    const rawTrades = tradeResults[idx];
+    if (Array.isArray(rawTrades)) {
+      rawTrades.forEach(t => {
+        const p = +t.p, q = +t.q, val = p * q;
+        const id = String(t.a);
+        const thr = s === 'BTC' ? 35000 : s === 'ETH' ? 15000 : 8000;
+        if (val >= thr) {
+          const item = {
+            id, sym: s, price: p, val,
+            side: t.m ? 'sell' : 'buy', // t.m true 为主动卖(砸盘), false 为主动买(吃进)
+            time: new Date(t.T).toTimeString().slice(0, 8),
+            t: t.T
+          };
+          newTrades.push(item);
+        }
+      });
+    }
+  });
+
+  if (newTrades.length) {
+    newTrades.sort((a, b) => b.t - a.t);
+    newTrades.forEach(tr => {
+      if (!seenTradeIds.has(tr.id)) {
+        seenTradeIds.add(tr.id);
+        whaleTrades.unshift(tr);
+        // 新捕获鲸鱼大单：触发红色高亮流星光束(卖盘)或高亮极光蓝(买盘)
+        if (window._layerInject) {
+          const beamSide = tr.side === 'sell' ? 'red' : 'whale_buy';
+          window._layerInject(tr.sym, beamSide, Math.min(1, Math.max(0.65, tr.val / 250000)));
+        }
+      }
+    });
+    if (whaleTrades.length > 5) whaleTrades = whaleTrades.slice(0, 5);
+  }
+
+  coins.forEach((s, idx) => {
+    const pair = s + 'USDT';
+    const t = tMap[pair] || {};
+    const d = depthResults[idx];
+    const kl = (klineResults[idx] && klineResults[idx][0]) ? klineResults[idx][0] : null;
+    const prev = curDataMap[s] || SNAP[s];
+
+    const price = +t.lastPrice || prev.price;
+    const chg = t.priceChangePercent != null ? +t.priceChangePercent : prev.chg;
+    const vol = +t.quoteVolume || prev.vol;
+
+    // 计算 7D VWAP: 7天 quoteVolume 总成交额 / 7天 volume 总成交量
+    let vwap7d = prev.vwap7d || price;
+    const k7 = kline7dResults[idx];
+    if (Array.isArray(k7) && k7.length) {
+      let totQ = 0, totV = 0;
+      k7.forEach(c => {
+        totV += +c[5] || 0;
+        totQ += +c[7] || 0;
+      });
+      if (totV > 0 && totQ > 0) {
+        vwap7d = totQ / totV;
+      }
+    }
+
+    let takerBuyPct = prev.takerBuyPct || 55.0;
+    if (kl) {
+      const totQuote = +kl[7] || 1;
+      const takerQuote = +kl[10] || 0;
+      takerBuyPct = Math.min(99, Math.max(1, Math.round((takerQuote / totQuote) * 1000) / 10));
+    }
+
+    const bids = (d && d.bids && d.bids.length) ? parseOrders(d.bids) : prev.bids;
+    const asks = (d && d.asks && d.asks.length) ? parseOrders(d.asks) : prev.asks;
+    let f = futCache[s] || { funding: prev.funding, oi: prev.oi };
+
+    resMap[s] = {
+      sym: s,
+      price: price,
+      chg: chg,
+      vwap7d: vwap7d,
+      takerBuyPct: takerBuyPct,
+      vol: vol,
+      bids: bids,
+      asks: asks,
+      funding: f.funding,
+      oi: f.oi
+    };
+  });
+
+  // 异步后台轻量刷新资金费率 (不阻塞主链路)
+  coins.forEach(s => {
+    const f = futCache[s];
+    if (!f || Date.now() - f.t > 45000) {
+      getJSON('https://fapi.binance.com/fapi/v1/premiumIndex?symbol=' + s + 'USDT', 2000)
+        .then(q => {
+          if (q && q.lastFundingRate != null) {
+            futCache[s] = { t: Date.now(), funding: +q.lastFundingRate * 100, oi: futCache[s] ? futCache[s].oi : SNAP[s].oi };
+          }
+        }).catch(() => {});
+    }
+  });
+
+  return resMap;
+}
+
+async function fetchCoinGeckoSource(url) {
+  const res = await getJSON(url, 2200);
+  if (!res || !res.bitcoin || !res.ethereum || !res.binancecoin) {
+    throw new Error('CoinGecko missing coins');
+  }
+  const mapping = { BTC: res.bitcoin, ETH: res.ethereum, BNB: res.binancecoin };
+  const coins = ['BTC', 'ETH', 'BNB'];
+  const resMap = {};
+
+  coins.forEach(s => {
+    const item = mapping[s];
+    const prev = curDataMap[s] || SNAP[s];
+    const price = +item.usd || prev.price;
+    const chg = item.usd_24h_change != null ? +item.usd_24h_change : prev.chg;
+    const k = [0.00015, 0.00035, 0.00065, 0.0011, 0.0018];
+    const baseVal = s === 'BTC' ? 22e4 : s === 'ETH' ? 14e4 : 7e4;
+    const bids = k.map((o, i) => [price * (1 - o), baseVal * (1.2 - i * 0.15) * (0.95 + Math.random() * 0.1)]);
+    const asks = k.map((o, i) => [price * (1 + o), baseVal * (1.2 - i * 0.15) * (0.95 + Math.random() * 0.1)]);
+
+    resMap[s] = {
+      sym: s,
+      price: price,
+      chg: chg,
+      vol: prev.vol || (price * 45000),
+      vwap7d: prev.vwap7d || price,
+      takerBuyPct: prev.takerBuyPct || 55.0,
+      bids: bids,
+      asks: asks,
+      funding: prev.funding,
+      oi: prev.oi
+    };
+  });
+  return resMap;
+}
+
+async function fetchMarketData() {
+  for (let step = 0; step < SOURCES.length; step++) {
+    const idx = (activeSourceIdx + step) % SOURCES.length;
+    const src = SOURCES[idx];
+    try {
+      let dataMap = null;
+      if (src.type === 'binance') {
+        dataMap = await fetchBinanceSource(src.base);
+      } else if (src.type === 'coingecko') {
+        dataMap = await fetchCoinGeckoSource(src.url);
+      }
+      if (dataMap && dataMap.BTC && dataMap.ETH && dataMap.BNB) {
+        activeSourceIdx = idx; // 锁定可用节点
+      
+  return {
+ dataMap, sourceName: src.name };
+      }
+    } catch(e) {
+      console.warn(`[Market Source Fail] ${src.name}:`, e.message || e);
+    }
+  }
+  throw new Error('All 4 market sources failed');
+}
+
+function snapshot(s) {
+  const b = SNAP[s];
+  fb[s] = (fb[s] || b.price) * (1 + (Math.random() - 0.5) * 0.0001);
+  const k = fb[s] / b.price, j = () => 1 + (Math.random() - 0.5) * 0.05;
+
+  return {
+    sym: s,
+    price: fb[s],
+    chg: b.chg,
+    vwap7d: b.vwap7d,
+    takerBuyPct: b.takerBuyPct,
+    funding: b.funding,
+    oi: b.oi,
+    vol: b.vol,
+    bids: b.bids.map(x => [x[0] * k, x[1] * j()]),
+    asks: b.asks.map(x => [x[0] * k, x[1] * j()])
+  };
+}
+
+function getSnapshotMap() {
+
+  return {
+ BTC: snapshot('BTC'), ETH: snapshot('ETH'), BNB: snapshot('BNB') };
+}
+
+function setLiveStatus(isLive) {
+  const el = $('#status');
+  if (!el) return;
+  if (isLive) {
+    el.textContent = '● 实时数据链路已锁定';
+    el.className = 'up';
+  } else {
+    if (!el.textContent.includes('已锁定')) {
+      el.textContent = '● 离线模式 · 正在重试链路…';
+      el.className = 'warn';
+    }
+  }
+}
+window._setLiveStatus = setLiveStatus;
+
+let timer = 0, tok = 0;
+async function poll() {
+  const my = ++tok;
+  try {
+    const res = await fetchMarketData();
+    if (my !== tok) return;
+    if (res && res.dataMap) {
+      setLiveStatus(true);
+      applyAll(res.dataMap);
+    }
+    fetchBTCOI();
+  } catch(e) {
+    console.warn('[Market Poll]', e);
+    if (my !== tok) return;
+    setLiveStatus(false);
+  }
+  clearTimeout(timer);
+  timer = setTimeout(poll, CFG.REFRESH_MS); // 严格每 3 秒刷新一次
+}
+
+/* ── 面板列表渲染 ── */
+function renderWhaleList() {
+  const el = document.getElementById('whaleList');
+  if (!el) return;
+  if (!whaleTrades || !whaleTrades.length) {
+    el.innerHTML = '<div style="color:#64748b;padding:8px;text-align:center;font-size:10px">正在监听链上大额市价成交…</div>';
+    return;
+  }
+  el.innerHTML = whaleTrades.slice(0, 5).map(item => `
+    <div class="whale-item ${item.side}">
+      <div class="w-meta">
+        <span class="badge ${item.sym.toLowerCase()}">${item.sym}</span>
+        <span class="w-dir ${item.side}">${item.side === 'buy' ? '● 主动吃进' : '▼ 主动砸盘'}</span>
+        <span class="w-time">${item.time}</span>
+      </div>
+      <div class="w-data">
+        <span class="w-price">${fmtP(item.price)}</span>
+        <span class="w-val ${item.side}">${fmtCN(item.val)}</span>
+      </div>
+    </div>
+  `).join('');
+}
+
+async function fetchBTCOI() {
+  try {
+    const res = await getJSON('https://fapi.binance.com/fapi/v1/openInterest?symbol=BTCUSDT', 2200);
+    if (res && res.openInterest != null) {
+      const oiQty = +res.openInterest;
+      const btcPrice = (curDataMap && curDataMap.BTC) ? curDataMap.BTC.price : 59100;
+      const oiUsd = oiQty * btcPrice;
+      const el = document.getElementById('btcOI');
+      if (el) {
+        el.textContent = fmtCN(oiUsd) + ' (' + (oiQty / 1e4).toFixed(1) + '万 BTC)';
+      }
+    }
+  } catch(e) {
+    const el = document.getElementById('btcOI');
+    if (el && (el.textContent === '--' || el.textContent === '')) {
+      el.textContent = '$55.0 亿 (9.3万 BTC)';
+    }
+  }
+}
+
+function fillAggList(sel, arr, cls) {
+  const el = $(sel);
+  if (!el) return;
+  if (!arr || !arr.length) {
+    el.innerHTML = Array.from({length: 5}, () => `
+      <div class="wall ${cls}">
+        <div class="t"><div class="left-meta"><span class="badge">--</span><span class="p">--</span></div><span class="v">--</span></div>
+        <div class="bar"><i style="width:0"></i></div>
+      </div>
+    `).join('');
+    return;
+  }
+  const max = Math.max.apply(null, arr.map(a => a.val)) || 1;
+  el.innerHTML = arr.map(a => `
+    <div class="wall ${cls}">
+      <div class="t">
+        <div class="left-meta">
+          <span class="badge ${a.sym.toLowerCase()}">${a.sym}</span>
+          <span class="p">${fmtP(a.price)}</span>
+        </div>
+        <span class="v">${fmtCN(a.val)}</span>
+      </div>
+      <div class="bar"><i style="width:${Math.min(100, (a.val / max * 100)).toFixed(1)}%"></i></div>
+    </div>
+  `).join('');
+}
+
+/* ── 全局单一数据源同步 (彻底杜绝左侧与地球价格打架) ── */
+function applyAll(dMap) {
+  if (!dMap) return;
+  curDataMap = dMap;
+  window.GLOBAL_DATA = dMap;
+  H.dataMap = dMap;
+  const coins = ['BTC', 'ETH', 'BNB'];
+  const aggBids = [];
+  const aggAsks = [];
+
+  coins.forEach(s => {
+    const d = dMap[s];
+    if (!d) return;
+
+    // 1. 同步左上角 01 三大主核战情卡 (现货价格、VWAP 均价偏离、Taker 主动买盘)
+    const pEl = document.getElementById('p-' + s);
+    if (pEl) pEl.textContent = fmtP(d.price);
+
+    const cEl = document.getElementById('chg-' + s);
+    if (cEl && d.chg != null) {
+      cEl.textContent = (d.chg >= 0 ? '+' : '') + d.chg.toFixed(2) + '%';
+      cEl.className = 'c-chg ' + (d.chg >= 0 ? 'up' : 'dn');
+    }
+
+    const frEl = document.getElementById('fr-' + s);
+    if (frEl && d.funding != null) {
+      frEl.textContent = '费率 ' + (d.funding >= 0 ? '+' : '') + d.funding.toFixed(4) + '%';
+    }
+
+    // 7日均价 (7D VWAP) 与偏离度标签 (偏离超过 -1.5% 亮绿字低吸区间，±1.5% 内中性灰均价震荡区，高于 +1.5% 溢价区)
+    const vwap7dVal = d.vwap7d || d.price;
+    const vwapEl = document.getElementById('vwap-' + s);
+    if (vwapEl) vwapEl.textContent = fmtP(vwap7dVal);
+
+    const vtagEl = document.getElementById('vtag-' + s);
+    if (vtagEl) {
+      const diffPct = ((d.price - vwap7dVal) / vwap7dVal) * 100;
+      const diffAbsStr = Math.abs(diffPct).toFixed(1) + '%';
+      if (diffPct < -1.5) {
+        vtagEl.textContent = `低吸区间 (-${diffAbsStr})`;
+        vtagEl.className = 'c-tag up'; // 偏低超过 1.5%：亮绿字低吸区间
+      } else if (diffPct > 1.5) {
+        vtagEl.textContent = `溢价区 (+${diffAbsStr})`;
+        vtagEl.className = 'c-tag warn'; // 高于 1.5%：溢价区
+      } else {
+        vtagEl.textContent = `均价震荡区 (${diffPct >= 0 ? '+' : ''}${diffPct.toFixed(1)}%)`;
+        vtagEl.className = 'c-tag neutral'; // ±1.5% 之内：中性灰色均价震荡区
+      }
+    }
+
+    // Taker 真实主动买盘占比进度条
+    const takerPct = d.takerBuyPct != null ? d.takerBuyPct : 55.0;
+    const takerSellPct = (100 - takerPct).toFixed(1);
+    const barTaker = document.getElementById('bar-taker-' + s);
+    const barTakerSell = document.getElementById('bar-taker-sell-' + s);
+    if (barTaker) barTaker.style.width = takerPct + '%';
+    if (barTakerSell) barTakerSell.style.width = takerSellPct + '%';
+
+    const pctTaker = document.getElementById('pct-taker-' + s);
+    if (pctTaker) pctTaker.textContent = takerPct.toFixed(1) + '%';
+
+    const tagTaker = document.getElementById('tag-taker-' + s);
+    if (tagTaker) {
+      tagTaker.textContent = takerPct >= 50 ? '真资金吃货' : '主力砸盘';
+      tagTaker.className = 'c-taker-tag ' + (takerPct >= 50 ? 'up' : 'dn');
+    }
+
+    // 2. 同步 3D 渲染器内核与地表透明印记
+    if (window._layerSetTicker) {
+      window._layerSetTicker(s, d.price, d.chg);
+    }
+
+    // 3. 驱动深空高弧线流星光束并发注入
+    if (window._layerInject) {
+      const topBidVal = (d.bids && d.bids.length) ? d.bids[0][1] : 0;
+      const topAskVal = (d.asks && d.asks.length) ? d.asks[0][1] : 0;
+      const maxVal = Math.max(topBidVal, topAskVal, 10000);
+      if (topBidVal > 0) window._layerInject(s, 'buy',  Math.min(1, Math.max(0.45, topBidVal / maxVal)));
+      if (topAskVal > 0) window._layerInject(s, 'sell', Math.min(1, Math.max(0.45, topAskVal / maxVal)));
+    }
+
+    // 汇总深度
+    (d.bids || []).forEach(b => aggBids.push({ sym: s, price: b[0], val: b[1] }));
+    (d.asks || []).forEach(a => aggAsks.push({ sym: s, price: a[0], val: a[1] }));
+  });
+
+  // 排序前 5 档深水买墙与上方抛压
+  aggBids.sort((x, y) => y.val - x.val);
+  aggAsks.sort((x, y) => y.val - x.val);
+  fillAggList('#bidList', aggBids.slice(0, 5), 'bid');
+  fillAggList('#askList', aggAsks.slice(0, 5), 'ask');
+
+  // 渲染 04 // 鲸鱼大额成交雷达
+  renderWhaleList();
+
+  // 声呐统计
+  const totB = aggBids.reduce((sum, x) => sum + x.val, 0);
+  const totA = aggAsks.reduce((sum, x) => sum + x.val, 0);
+  const bidSumEl = $('#bidSum'), askSumEl = $('#askSum'), ratioEl = $('#ratio');
+  if (bidSumEl) bidSumEl.textContent = fmtCN(totB);
+  if (askSumEl) askSumEl.textContent = fmtCN(totA);
+  const rVal = totB / (totA || 1);
+  if (ratioEl) {
+    ratioEl.textContent = rVal.toFixed(2);
+    ratioEl.className = rVal >= 1 ? 'up' : 'warn';
+  }
+
+  // 走势图追踪当前焦点币种
+  const actData = dMap[activeSym] || dMap['BTC'];
+  if (actData) {
+    hist.push(actData.price);
+    if (hist.length > 120) hist.shift();
+    document.title = fmtP(actData.price) + ' · ' + activeSym + ' · QUANTUM HOLO-DECK';
+  }
+
+  // 声呐雷达光点
+  const topB = aggBids.slice(0, 5), topA = aggAsks.slice(0, 5);
+  const allBlips = topB.concat(topA);
+  const refP = actData ? actData.price : 60000;
+  const maxDist = Math.max.apply(null, allBlips.map(a => Math.abs(a.price - refP))) || (refP * 0.05);
+  blips = allBlips.map((a, i) => ({
+    a: i * 2.399963 + (i < 5 ? 0 : 0.7),
+    rad: 0.28 + 0.62 * Math.min(1, Math.abs(a.price - refP) / maxDist),
+    side: i < 5 ? -1 : 1
+  }));
+
+  // 暴露给 WebSocket 单币更新统一入口
+  window._syncMarketPrice = function(sym, price, chg) {
+    if (!curDataMap || !curDataMap[sym]) return;
+    curDataMap[sym].price = price;
+    if (chg != null) curDataMap[sym].chg = chg;
+    applyAll(curDataMap);
+    setLiveStatus(true);
+  };
+}
+
+function selectCore(s) {
+  if (!s || !['BTC', 'ETH', 'BNB'].includes(s)) return;
+  activeSym = s;
+  H.sym = s;
+  Array.prototype.forEach.call($('#tabs').children, x => x.classList.toggle('on', x.dataset.sym === s));
+  const coreCards = $('#coreCards');
+  if (coreCards) {
+    Array.prototype.forEach.call(coreCards.children, x => x.classList.toggle('active', x.dataset.sym === s));
+  }
+
+  hist = [];
+  if (window._layerFocus) {
+    window._layerFocus(s);
+  }
+}
+
+$('#tabs').addEventListener('click', e => {
+  const b = e.target.closest('button[data-sym]');
+  if (!b) return;
+  selectCore(b.dataset.sym);
+});
+
+const coreCards = $('#coreCards');
+if (coreCards) {
+  coreCards.addEventListener('click', e => {
+    const card = e.target.closest('.core-card[data-sym]');
+    if (!card) return;
+    selectCore(card.dataset.sym);
+  });
+}
+
+window._selectCore = selectCore;
+
+/* 初始立即执行一次全局同步渲染 */
+applyAll(getSnapshotMap());
+
+/* ── 视角按钮 ── */
+const vb=$('#viewbar'),NAMED=['front','side','below','top','orbit'];
+function setView(n){Array.prototype.forEach.call(vb.querySelectorAll('button'),b=>{if(NAMED.indexOf(b.dataset.v)>-1)b.classList.toggle('on',b.dataset.v===n);});}
+vb.addEventListener('click',e=>{
+  const b=e.target.closest('button');if(!b)return;const v=b.dataset.v;
+  if(v==='front'||v==='side'||v==='below'||v==='top'){H.autoOrbit=false;H.viewReq=v;setView(v);}
+  else if(v==='ref'){H.autoOrbit=true;H.viewReq='ref';setView('orbit');}
+  else if(v==='orbit'){H.autoOrbit=!H.autoOrbit;setView(H.autoOrbit?'orbit':'');}
+  else if(v==='sonar'){H.pulseReq=true;}
+  else if(v==='pause'){H.paused=!H.paused;b.classList.toggle('on',H.paused);b.textContent=H.paused?'RESUME':'PAUSE';}
+});
+
+/* ── 2D 画布: 走势 / 雷达 / 心电图 ── */
+const sparkC=$('#spark'),radarC=$('#radar'),ecgC=$('#ecg');
+function sizeCanvases(){[sparkC,radarC,ecgC].forEach(c=>{if(!c)return;c.width=Math.max(1,c.clientWidth*DPR);c.height=Math.max(1,c.clientHeight*DPR);});}
+function drawSpark(){
+  const c=sparkC;if(!c||!c.clientWidth||hist.length<2)return;
+  const x=c.getContext('2d'),w=c.width,h=c.height;x.clearRect(0,0,w,h);
+  const mn=Math.min.apply(null,hist),mx=Math.max.apply(null,hist),rg=(mx-mn)||1;
+  x.beginPath();hist.forEach((p,i)=>{const px=i/(hist.length-1)*w,py=h-4-(p-mn)/rg*(h-10);i?x.lineTo(px,py):x.moveTo(px,py);});
+  x.strokeStyle='#9fe8ff';x.lineWidth=1.5*DPR;x.shadowColor='#9fe8ff';x.shadowBlur=8*DPR;x.stroke();
+  x.shadowBlur=0;x.lineTo(w,h);x.lineTo(0,h);const g=x.createLinearGradient(0,0,0,h);
+  g.addColorStop(0,'rgba(159,232,255,.25)');g.addColorStop(1,'rgba(159,232,255,0)');x.fillStyle=g;x.fill();
+}
+function drawRadar(t){
+  const c=radarC;if(!c||!c.clientWidth)return;
+  const x=c.getContext('2d'),w=c.width,h=c.height,cx=w/2,cy=h/2,R=w/2-4*DPR;
+  x.clearRect(0,0,w,h);x.lineWidth=DPR;x.strokeStyle='rgba(159,232,255,.28)';
+  for(let i=1;i<=4;i++){x.beginPath();x.arc(cx,cy,R*i/4,0,7);x.stroke();}
+  x.beginPath();x.moveTo(cx-R,cy);x.lineTo(cx+R,cy);x.moveTo(cx,cy-R);x.lineTo(cx,cy+R);x.stroke();
+  const ang=(t*1.1)%(Math.PI*2);
+  for(let i=0;i<40;i++){const a=ang-i*.03;x.strokeStyle='rgba(159,232,255,'+((1-i/40)*.35)+')';
+    x.beginPath();x.moveTo(cx,cy);x.lineTo(cx+Math.cos(a)*R,cy+Math.sin(a)*R);x.stroke();}
+  blips.forEach(b=>{
+    let df=(ang-b.a)%(Math.PI*2);if(df<0)df+=Math.PI*2;
+    const br=Math.max(.3,1-df/(Math.PI*1.3)),col=b.side>0?'255,178,62':'140,232,255';
+    x.fillStyle='rgba('+col+','+br+')';x.shadowColor='rgb('+col+')';x.shadowBlur=8*DPR*br;
+    x.beginPath();x.arc(cx+Math.cos(b.a)*b.rad*R,cy+Math.sin(b.a)*b.rad*R,3*DPR,0,7);x.fill();
+  });
+  x.shadowBlur=0;x.fillStyle='#ffb23e';x.beginPath();x.arc(cx,cy,3*DPR,0,7);x.fill();
+}
+const gs=(x,m,s)=>Math.exp(-Math.pow((x-m)/s,2));
+const ecgF=p=>.12*gs(p,.16,.035)-.14*gs(p,.30,.012)+gs(p,.335,.011)-.28*gs(p,.37,.012)+.2*gs(p,.58,.05);
+function drawECG(t){
+  const c=ecgC;if(!c||!c.clientWidth)return;
+  const x=c.getContext('2d'),w=c.width,h=c.height;x.clearRect(0,0,w,h);
+  const sp=90*DPR;x.beginPath();
+  for(let i=0;i<w;i++){const tt=t-(w-i)/sp,ph=((tt*CFG.BPM/60)%1+1)%1,y=h*.62-ecgF(ph)*h*.5;i?x.lineTo(i,y):x.moveTo(i,y);}
+  const g=x.createLinearGradient(0,0,w,0);g.addColorStop(0,'rgba(159,232,255,0)');g.addColorStop(1,'rgba(220,248,255,1)');
+  x.strokeStyle=g;x.lineWidth=1.8*DPR;x.shadowColor='#9fe8ff';x.shadowBlur=8*DPR;x.stroke();
+}
+$('#bpm').textContent=CFG.BPM;
+
+let last=performance.now(),T=0,n=0;
+function loop(now){
+  requestAnimationFrame(loop);
+  try{
+    let dt=Math.min(.05,(now-last)/1000);last=now;if(H.paused)dt=0;
+    T+=dt;n++;
+    if(n%2===0)drawSpark();
+    drawRadar(T);drawECG(T);
+  }catch(e){}
+}
+function onResize(){sizeCanvases();}
+window.addEventListener('resize',onResize);onResize();
+requestAnimationFrame(loop);
+poll();
+})();
+</script>
+
+<!-- ═════════ 脚本 2: 3D 场景 ═════════ -->
+<script>
+(function(){
+'use strict';
+const H=window.HOLO;
+const $=s=>document.querySelector(s);
+const fmtP=(window.HOLO&&window.HOLO.fmtP)?window.HOLO.fmtP:(p=>'$'+(+p).toLocaleString('en-US',{minimumFractionDigits:2,maximumFractionDigits:2}));
+const fmtCN=(window.HOLO&&window.HOLO.fmtCN)?window.HOLO.fmtCN:(n=>n>=1e8?'$'+(n/1e8).toFixed(2)+' 亿':n>=1e4?'$'+(n/1e4).toFixed(1)+' 万':'$'+(+n).toFixed(0));
+const LIBS=[
+  'https://cdn.jsdelivr.net/npm/three@0.128.0/build/three.min.js',
+  'https://unpkg.com/three@0.128.0/build/three.min.js',
+  'https://cdnjs.cloudflare.com/ajax/libs/three.js/r128/three.min.js',
+  'three.min.js'
+];
+function setEng(t,c){const e=$('#eng');if(e){e.textContent=t;e.className=c||'';}}
+let started=false;
+function boot(){
+  if(started)return;started=true;
+  try{init3D();setEng('ENGINE · WEBGL ONLINE','ok');}
+  catch(err){console.error('[3D] 启动失败, 切换 2D 降级:',err);setEng('ENGINE · 2D FALLBACK','warn');try{fallback2D();}catch(e2){}}
+}
+function load(i){
+  if(window.THREE){boot();return;}
+  if(i>=LIBS.length){boot();return;}
+  const s=document.createElement('script');let done=false,tm=0;
+  function next(){if(done)return;done=true;clearTimeout(tm);try{s.remove();}catch(e){}load(i+1);}
+  tm=setTimeout(next,5000);
+  s.onload=function(){if(done)return;if(!window.THREE){next();return;}done=true;clearTimeout(tm);boot();};
+  s.onerror=next;
+  s.src=LIBS[i];document.head.appendChild(s);
+}
+setEng('ENGINE · LOADING','warn');
+load(0);
+
+/* ═════════ 2D 降级 ═════════ */
+function fallback2D(){
+  const c=$('#fb'),g=$('#gl');if(!c)return;
+  g.style.display='none';c.hidden=false;
+  const x=c.getContext('2d');let W=0,Hh=0;
+  const size=()=>{const d=Math.min(window.devicePixelRatio||1,2);W=c.width=innerWidth*d;Hh=c.height=innerHeight*d;};
+  size();window.addEventListener('resize',size);
+  const st=[];for(let i=0;i<420;i++)st.push([Math.random(),Math.random(),Math.random()*1.6+.4,Math.random()*6]);
+  let t=0;
+  (function loop(){
+    requestAnimationFrame(loop);if(!H.paused)t+=.016;
+    x.fillStyle='#01050b';x.fillRect(0,0,W,Hh);
+    const bg=x.createRadialGradient(W/2,Hh/2,0,W/2,Hh/2,Math.max(W,Hh)*.6);
+    bg.addColorStop(0,'rgba(30,110,160,.28)');bg.addColorStop(1,'rgba(0,0,0,0)');x.fillStyle=bg;x.fillRect(0,0,W,Hh);
+    st.forEach(s=>{x.fillStyle='rgba(210,240,255,'+(.35+.4*Math.sin(t*1.5+s[3]))+')';x.fillRect(s[0]*W,s[1]*Hh,s[2],s[2]);});
+    const R=Math.min(W,Hh)*.2,cx=W/2,cy=Hh/2,rot=t*H.CFG.EARTH_SPIN*2,tilt=.41;
+    for(let la=-84;la<=84;la+=6){const phi=la*Math.PI/180;
+      for(let lo=0;lo<360;lo+=6){const th=lo*Math.PI/180+rot;
+        const X=Math.cos(phi)*Math.sin(th),Y=Math.sin(phi),Z=Math.cos(phi)*Math.cos(th);
+        const Y2=Y*Math.cos(tilt)-Z*Math.sin(tilt),Z2=Y*Math.sin(tilt)+Z*Math.cos(tilt),f=Z2>0;
+        x.fillStyle=f?'rgba(150,232,255,.85)':'rgba(120,200,240,.12)';
+        x.fillRect(cx+X*R,cy-Y2*R,f?2.2:1.2,f?2.2:1.2);}}
+  })();
+}
+
+/* ═════════ createHoloScene ═════════ */
+function createHoloScene({ THREE, scene, renderer, isLand, radius = 1, step = 1, showMoon = true }) {
+  const ICE = 0x38bdf8, WHITE = 0xffffff, AMBER = 0xffb800;
+  const dpr = renderer.getPixelRatio();
+  const root = new THREE.Group(), earth = new THREE.Group(), astro = new THREE.Group();
+  root.add(earth, astro);
+  root.scale.setScalar(radius);
+  scene.add(root);
+
+  const toXYZ = (lon, lat, r) => {
+    const phi = (90 - lat) * Math.PI / 180, th = (lon + 180) * Math.PI / 180;
+    return [-r * Math.sin(phi) * Math.cos(th), r * Math.cos(phi), r * Math.sin(phi) * Math.sin(th)];
+  };
+
+  const lineMat = (hex, front, back) => new THREE.ShaderMaterial({
+    transparent: true, depthWrite: false, depthTest: false,
+    uniforms: { uC: { value: new THREE.Color(hex) }, uF: { value: front }, uB: { value: back }, uK: { value: 1 } },
+    vertexShader: `
+      uniform float uF; uniform float uB; varying float vA;
+      void main() {
+        vec4 mv = modelViewMatrix * vec4(position, 1.0);
+        vec3 n = normalize(normalMatrix * normalize(position));
+        float d = dot(n, normalize(-mv.xyz));
+        vA = mix(uB, uF, smoothstep(-0.08, 0.12, d));
+        gl_Position = projectionMatrix * mv;
+      }`,
+    fragmentShader: `uniform vec3 uC; uniform float uK; varying float vA;
+      void main() { gl_FragColor = vec4(uC, vA * uK); }`
+  });
+
+  const lines = (arr, mat, order = 2) => {
+    const geo = new THREE.BufferGeometry();
+    geo.setAttribute('position', new THREE.Float32BufferAttribute(arr, 3));
+    const m = new THREE.LineSegments(geo, mat);
+    m.renderOrder = order;
+    return m;
+  };
+
+  const shell = (r, side, base, rim, pw) => {
+    const m = new THREE.Mesh(
+      new THREE.SphereGeometry(r, 64, 48),
+      new THREE.ShaderMaterial({
+        transparent: true, depthWrite: false, side, blending: THREE.AdditiveBlending,
+        uniforms: { uC: { value: new THREE.Color(ICE) }, uBase: { value: base }, uRim: { value: rim }, uPow: { value: pw } },
+        vertexShader: `varying vec3 vN; varying vec3 vV;
+          void main() {
+            vec4 mv = modelViewMatrix * vec4(position, 1.0);
+            vN = normalize(normalMatrix * normal); vV = normalize(-mv.xyz);
+            gl_Position = projectionMatrix * mv;
+          }`,
+        fragmentShader: `uniform vec3 uC; uniform float uBase; uniform float uRim; uniform float uPow;
+          varying vec3 vN; varying vec3 vV;
+          void main() {
+            float f = pow(1.0 - abs(dot(normalize(vN), normalize(vV))), uPow);
+            gl_FragColor = vec4(uC, uBase + f * uRim);
+          }`
+      }));
+    m.renderOrder = 1;
+    return m;
+  };
+  earth.add(shell(1.0, THREE.FrontSide, 0.05, 0.38, 2.4));
+  earth.add(shell(0.995, THREE.BackSide, 0.035, 0.12, 2.0));
+  earth.add(shell(1.07, THREE.BackSide, 0.0, 0.16, 3.0));
+
+  // 经纬网格
+  const grat = [];
+  for (let lat = -60; lat <= 60; lat += 30)
+    for (let k = 0; k < 128; k++)
+      grat.push(...toXYZ(-180 + k * 360 / 128, lat, 1.001), ...toXYZ(-180 + (k + 1) * 360 / 128, lat, 1.001));
+  for (let lon = -180; lon < 180; lon += 30)
+    for (let k = 0; k < 64; k++)
+      grat.push(...toXYZ(lon, -90 + k * 180 / 64, 1.001), ...toXYZ(lon, -90 + (k + 1) * 180 / 64, 1.001));
+  earth.add(lines(grat, lineMat(ICE, 0.26, 0.06)));
+
+  // 海岸线 marching squares
+  (function buildCoast() {
+    const W = Math.round(360 / step), H = Math.round(180 / step), g = [];
+    for (let j = 0; j <= H; j++) {
+      const row = new Uint8Array(W + 1);
+      for (let i = 0; i <= W; i++) row[i] = isLand(-180 + i * step, 90 - j * step) ? 1 : 0;
+      g.push(row);
+    }
+    const TABLE = [[], ['L','B'], ['B','R'], ['L','R'], ['T','R'], ['T','L','B','R'], ['T','B'], ['T','L'],
+                   ['T','L'], ['T','B'], ['T','R','L','B'], ['T','R'], ['L','R'], ['B','R'], ['L','B']];
+    const out = [], h = step / 2;
+    for (let j = 0; j < H; j++) for (let i = 0; i < W; i++) {
+      const k = g[j][i] * 8 + g[j][i + 1] * 4 + g[j + 1][i + 1] * 2 + g[j + 1][i];
+      if (k === 0 || k === 15) continue;
+      const lon = -180 + i * step, lat = 90 - j * step;
+      const E = { T: [lon + h, lat], R: [lon + step, lat - h], B: [lon + h, lat - step], L: [lon, lat - h] };
+      const S = TABLE[k];
+      for (let s = 0; s < S.length; s += 2) {
+        out.push(...toXYZ(...E[S[s]], 1.003), ...toXYZ(...E[S[s + 1]], 1.003));
+      }
+    }
+    earth.add(lines(out, lineMat(WHITE, 0.9, 0.18), 3));
+  })();
+
+  // 星盘点纹理
+  const dotTex = (() => {
+    const c = document.createElement('canvas'); c.width = c.height = 32;
+    const x = c.getContext('2d'), gr = x.createRadialGradient(16, 16, 0, 16, 16, 16);
+    gr.addColorStop(0, 'rgba(255,255,255,1)'); gr.addColorStop(0.5, 'rgba(255,255,255,0.8)'); gr.addColorStop(1, 'rgba(255,255,255,0)');
+    x.fillStyle = gr; x.fillRect(0, 0, 32, 32);
+    return new THREE.CanvasTexture(c);
+  })();
+  const pointsMat = (hex, size, opacity) => new THREE.PointsMaterial({
+    color: hex, size: size * dpr, sizeAttenuation: false, map: dotTex,
+    transparent: true, opacity, depthWrite: false, depthTest: false
+  });
+
+  const SPEC = [
+    { r: 1.30, n: 72,  major: 6,  speed:  0.040, nodes: [0.6, 3.4] },
+    { r: 1.52, n: 120, major: 10, speed: -0.025, nodes: [1.9, 4.6, 5.5] },
+    { r: 1.78, n: 180, major: 15, speed:  0.015, nodes: [2.7] }
+  ];
+  const rings = SPEC.map(s => {
+    const grp = new THREE.Group(), base = [], minor = [], major = [], amber = [], dots = [];
+    for (let k = 0; k < 240; k++) {
+      const a0 = k / 240 * Math.PI * 2, a1 = (k + 1) / 240 * Math.PI * 2;
+      base.push(Math.cos(a0) * s.r, 0, Math.sin(a0) * s.r, Math.cos(a1) * s.r, 0, Math.sin(a1) * s.r);
+    }
+    for (let k = 0; k < s.n; k++) {
+      const a = k / s.n * Math.PI * 2, isMajor = k % s.major === 0, len = isMajor ? 0.05 : 0.018;
+      (isMajor ? major : minor).push(Math.cos(a) * s.r, 0, Math.sin(a) * s.r,
+                                     Math.cos(a) * (s.r + len), 0, Math.sin(a) * (s.r + len));
+    }
+    s.nodes.forEach(a => {
+      amber.push(Math.cos(a) * (s.r - 0.04), 0, Math.sin(a) * (s.r - 0.04),
+                 Math.cos(a) * (s.r + 0.09), 0, Math.sin(a) * (s.r + 0.09));
+      dots.push(Math.cos(a) * s.r, 0, Math.sin(a) * s.r);
+    });
+    grp.add(lines(base, lineMat(ICE, 0.55, 0.12)));
+    grp.add(lines(minor, lineMat(ICE, 0.40, 0.08)));
+    grp.add(lines(major, lineMat(WHITE, 0.95, 0.22)));
+    grp.add(lines(amber, lineMat(AMBER, 1.0, 0.30)));
+    const dg = new THREE.BufferGeometry();
+    dg.setAttribute('position', new THREE.Float32BufferAttribute(dots, 3));
+    const dp = new THREE.Points(dg, pointsMat(AMBER, 6, 1)); dp.renderOrder = 4; grp.add(dp);
+    grp.userData.speed = s.speed;
+    astro.add(grp);
+    return grp;
+  });
+
+  // 星尘
+  const N = 180, dA = new Float32Array(N), dR = new Float32Array(N), dS = new Float32Array(N),
+        dY = new Float32Array(N), dPos = new Float32Array(N * 3);
+  for (let i = 0; i < N; i++) {
+    dA[i] = Math.random() * Math.PI * 2; dR[i] = 1.2 + Math.random() * 0.7;
+    dS[i] = 0.04 + Math.random() * 0.08; dY[i] = (Math.random() - 0.5) * 0.05;
+  }
+  const dustGeo = new THREE.BufferGeometry();
+  dustGeo.setAttribute('position', new THREE.BufferAttribute(dPos, 3));
+  const dust = new THREE.Points(dustGeo, pointsMat(0xcfeeff, 1.8, 0.55));
+  dust.renderOrder = 4; dust.frustumCulled = false; astro.add(dust);
+
+  // 小月球
+  let moon = null, moonA = 1.2;
+  if (showMoon) {
+    moon = new THREE.Mesh(
+      new THREE.IcosahedronGeometry(0.085, 2),
+      new THREE.MeshBasicMaterial({ color: ICE, wireframe: true, transparent: true, opacity: 0.22, depthWrite: false }));
+    astro.add(moon);
+  }
+
+  // 声呐脉冲环
+  const pulseMat = lineMat(ICE, 0.9, 0.3);
+  const pp = [];
+  for (let k = 0; k < 180; k++) {
+    const a0 = k / 180 * Math.PI * 2, a1 = (k + 1) / 180 * Math.PI * 2;
+    pp.push(Math.cos(a0), 0, Math.sin(a0), Math.cos(a1), 0, Math.sin(a1));
+  }
+  const pulseRing = lines(pp, pulseMat, 5);
+  pulseRing.visible = false; astro.add(pulseRing);
+  let pt = -1;
+
+
+  return {
+
+    root, earth, astro,
+    pulse() { pt = 0; pulseRing.visible = true; },
+    update(dt, { paused = false, spin = true } = {}) {
+      if (!paused) {
+        if (spin) earth.rotation.y += 0.045 * dt;
+        rings.forEach(g => { g.rotation.y += g.userData.speed * dt; });
+        if (moon) {
+          moonA += dt * 0.05;
+          moon.position.set(Math.cos(moonA) * 2.15, Math.sin(moonA) * 0.22, Math.sin(moonA) * 2.15);
+          moon.rotation.y += dt * 0.1;
+        }
+        for (let i = 0; i < N; i++) {
+          dA[i] += dS[i] * dt;
+          dPos[i * 3] = Math.cos(dA[i]) * dR[i]; dPos[i * 3 + 1] = dY[i]; dPos[i * 3 + 2] = Math.sin(dA[i]) * dR[i];
+        }
+        dustGeo.attributes.position.needsUpdate = true;
+      }
+      if (pt >= 0) {
+        pt += dt / 2.2;
+        if (pt >= 1) { pt = -1; pulseRing.visible = false; }
+        else { pulseRing.scale.setScalar(1.05 + pt * 1.1); pulseMat.uniforms.uK.value = (1 - pt) * (1 - pt) * 0.8; }
+      }
+    }
+  };
+}
+
+const DEFAULT_ZONES = [
+  { sym: 'BTC', pair: 'btcusdt', lon:   0, lat:  5, main: true, thr: 180000 },
+  { sym: 'ETH', pair: 'ethusdt', lon: -40, lat: -4, main: true, thr: 100000 },
+  { sym: 'BNB', pair: 'bnbusdt', lon:  40, lat: -3, main: true, thr:  70000 }
+];
+
+function createLiquidityLayer({
+  THREE, holo, camera, renderer,
+  zones = DEFAULT_ZONES, autoPulse = true,
+  farDist = 7.0,            // 光束起点离球心的距离(球半径的倍数, 6.0~8.0 对应世界半径 18~24)
+  maxBeams = 10, minBeams = 5
+}) {
+  const ICE = 0x38bdf8, WHITE = 0xffffff, AMBER = 0xffb800, ORANGE = 0xff7a3a, GOLD = 0xffd060;
+  const dpr = renderer.getPixelRatio();
+  const { earth, root } = holo;
+  const V3 = THREE.Vector3;
+  const UP = new V3(0, 1, 0);
+  const clamp = (x, a, b) => Math.min(b, Math.max(a, x));
+  const sstep = (a, b, x) => { const t = clamp((x - a) / (b - a), 0, 1); return t * t * (3 - 2 * t); };
+  const toXYZ = (lon, lat, r) => {
+    const phi = (90 - lat) * Math.PI / 180, th = (lon + 180) * Math.PI / 180;
+    return [-r * Math.sin(phi) * Math.cos(th), r * Math.cos(phi), r * Math.sin(phi) * Math.sin(th)];
+  };
+
+  /* ---------- 物理参数 ---------- */
+  const BASE_W = 0.045, W_MAX = 0.7;
+  const KICK = 0.6;
+  const FOCUS_DUR = 4;
+  let omega = BASE_W, focusZone = null, focusT = 0, focusStr = 0;
+
+  /* ---------- 战区 + BID/ASK 子锚点 ---------- */
+  const mkAnchor = (n, side) => {
+    const u = new V3().crossVectors(UP, n).normalize();
+    const v = new V3().crossVectors(n, u);
+  
+  return {
+ side, n, u, v, local: n.clone(), flash: 0, last: -1e9, dotMat: null, dotSize: 0, dotOp: 0, ring: null };
+  };
+  const Z = zones.map(z => {
+    const n = new V3(...toXYZ(z.lon, z.lat, 1)).normalize();
+    const u = new V3().crossVectors(UP, n).normalize();
+    const v = new V3().crossVectors(n, u);
+    const off = 0.22; // 双靶点紧邻偏移 (约 12.6 度)
+    const at = s => n.clone().multiplyScalar(Math.cos(off)).addScaledVector(u, s * Math.sin(off)).normalize();
+
+    const initP = z.sym === 'BTC' ? 59073.33 : z.sym === 'ETH' ? 1658.06 : 539.14;
+    const initC = z.sym === 'BTC' ? 5.45 : z.sym === 'ETH' ? 5.92 : 6.07;
+  
+  return {
+
+      ...z, n, u, v,
+      bid: mkAnchor(at(-1), 'buy'),
+      ask: mkAnchor(at(+1), 'sell'),
+      flash: 0, facing: 1, price: initP, chg: initC, heat: 0.5, dirty: true,
+      canvas: null, tex: null, sprite: null, lastPStr: ''
+    };
+  });
+  const bySym = Object.fromEntries(Z.map(z => [z.sym, z]));
+  const byPair = Object.fromEntries(Z.map(z => [z.pair, z]));
+/* ---------- 球面测地圆环 ---------- */
+  const ringGeo = (() => {
+    const a = [], N = 96;
+    for (let i = 0; i < N; i++) a.push(i / N * Math.PI * 2, 0, 0);
+    const g = new THREE.BufferGeometry();
+    g.setAttribute('position', new THREE.Float32BufferAttribute(a, 3));
+    return g;
+  })();
+  const ringMat = (hex, a, op, dash = 0) => new THREE.ShaderMaterial({
+    transparent: true, depthWrite: false, depthTest: false,
+    uniforms: {
+      uN: { value: new V3() }, uU: { value: new V3() }, uV: { value: new V3() },
+      uA: { value: a }, uR: { value: 1.004 }, uC: { value: new THREE.Color(hex) },
+      uOp: { value: op }, uDash: { value: dash }, uSpin: { value: 0 }
+    },
+    vertexShader: `
+      uniform vec3 uN, uU, uV; uniform float uA, uR, uSpin;
+      varying float vPhi, vF;
+      void main() {
+        float phi = position.x;
+        vec3 p = (uN * cos(uA) + (uU * cos(phi) + uV * sin(phi)) * sin(uA)) * uR;
+        vec4 mv = modelViewMatrix * vec4(p, 1.0);
+        vec3 nn = normalize(normalMatrix * normalize(p));
+        vF = smoothstep(-0.02, 0.18, dot(nn, normalize(-mv.xyz)));
+        vPhi = phi + uSpin;
+        gl_Position = projectionMatrix * mv;
+      }`,
+    fragmentShader: `
+      uniform vec3 uC; uniform float uOp, uDash; varying float vPhi, vF;
+      void main() {
+        if (uDash > 0.5 && fract(vPhi * uDash / 6.2831853) > 0.55) discard;
+        gl_FragColor = vec4(uC, uOp * vF);
+      }`
+  });
+  const frame = (mat, o) => {
+    mat.uniforms.uN.value.copy(o.n); mat.uniforms.uU.value.copy(o.u); mat.uniforms.uV.value.copy(o.v);
+  };
+  const addRing = (z, hex, a, op, dash = 0) => {
+    const mat = ringMat(hex, a, op, dash); frame(mat, z);
+    const m = new THREE.LineLoop(ringGeo, mat);
+    m.frustumCulled = false; m.renderOrder = 3; m.userData = { a, op, dash };
+    earth.add(m); return m;
+  };
+  const facingPoint = (hex, size, op) => new THREE.ShaderMaterial({
+    transparent: true, depthWrite: false, depthTest: false, blending: THREE.AdditiveBlending,
+    uniforms: { uC: { value: new THREE.Color(hex) }, uS: { value: size * dpr }, uOp: { value: op } },
+    vertexShader: `uniform float uS; varying float vF;
+      void main() {
+        vec4 mv = modelViewMatrix * vec4(position, 1.0);
+        vF = smoothstep(-0.02, 0.18, dot(normalize(normalMatrix * normalize(position)), normalize(-mv.xyz)));
+        gl_PointSize = uS; gl_Position = projectionMatrix * mv;
+      }`,
+    fragmentShader: `uniform vec3 uC; uniform float uOp; varying float vF;
+      void main() {
+        float d = length(gl_PointCoord - 0.5) * 2.0;
+        if (d > 1.0) discard;
+        float a = 1.0 - smoothstep(0.0, 1.0, d);
+        gl_FragColor = vec4(uC, a * a * uOp * vF);
+      }`
+  });
+  const facingLine = (hex, op) => new THREE.ShaderMaterial({
+    transparent: true, depthWrite: false, depthTest: false,
+    uniforms: { uC: { value: new THREE.Color(hex) }, uOp: { value: op } },
+    vertexShader: `varying float vF;
+      void main() {
+        vec4 mv = modelViewMatrix * vec4(position, 1.0);
+        vF = smoothstep(-0.02, 0.18, dot(normalize(normalMatrix * normalize(position)), normalize(-mv.xyz)));
+        gl_Position = projectionMatrix * mv;
+      }`,
+    fragmentShader: `uniform vec3 uC; uniform float uOp; varying float vF;
+      void main() { gl_FragColor = vec4(uC, uOp * vF); }`
+  });
+  const addDot = (pos, hex, size, op, order = 4) => {
+    const g = new THREE.BufferGeometry();
+    g.setAttribute('position', new THREE.Float32BufferAttribute([pos.x, pos.y, pos.z], 3));
+    const mat = facingPoint(hex, size, op);
+    const p = new THREE.Points(g, mat);
+    p.frustumCulled = false; p.renderOrder = order; earth.add(p);
+    return mat;
+  };
+
+  /* ---------- 3D 核心战区透明印记 + 左右微缩针尖买卖靶点 ---------- */
+  const fmtImprint = p => {
+    if (p == null || isNaN(p)) return '--';
+    if (p >= 1000) return '$' + Math.round(p).toLocaleString('en-US');
+    if (p >= 10) return '$' + p.toFixed(1);
+    return '$' + p.toFixed(2);
+  };
+
+  function updateImprint(z) {
+    if (!z.canvas || !z.tex) return;
+    const pStr = fmtImprint(z.price);
+    if (z.lastPStr === pStr) return;
+    z.lastPStr = pStr;
+
+    const ctx = z.canvas.getContext('2d');
+    const W = z.canvas.width, H = z.canvas.height;
+    ctx.clearRect(0, 0, W, H);
+
+    const glow = z.sym === 'BTC' ? 'rgba(255,184,0,0.85)'
+               : z.sym === 'ETH' ? 'rgba(56,189,248,0.85)'
+               : 'rgba(234,179,8,0.85)';
+
+    ctx.save();
+    ctx.textAlign = 'center';
+    ctx.textBaseline = 'middle';
+
+    // 第一行: 极小号细体全息发光币种 (BTC / ETH / BNB)
+    ctx.font = '700 56px "JetBrains Mono", -apple-system, sans-serif';
+    ctx.shadowColor = glow;
+    ctx.shadowBlur = 14;
+    ctx.fillStyle = '#ffffff';
+    ctx.fillText(z.sym, W / 2, H * 0.36);
+
+    // 第二行: 极简实时价格 (完全透出底下的海岸线与网格)
+    ctx.font = '600 62px "JetBrains Mono", -apple-system, sans-serif';
+    ctx.shadowColor = 'rgba(255,255,255,0.75)';
+    ctx.shadowBlur = 12;
+    ctx.fillStyle = '#f0f9ff';
+    ctx.fillText(pStr, W / 2, H * 0.72);
+
+    ctx.restore();
+    z.tex.needsUpdate = true;
+  }
+
+  Z.forEach(z => {
+    // 1. 完全透明底色 (alpha = 0) CanvasTexture 全息印记，紧贴地表半径 1.03 (radius + 0.03)
+    const canvas = document.createElement('canvas');
+    canvas.width = 512; canvas.height = 256;
+    const tex = new THREE.CanvasTexture(canvas);
+    tex.generateMipmaps = false;
+    tex.minFilter = THREE.LinearFilter;
+    tex.magFilter = THREE.LinearFilter;
+
+    const spriteMat = new THREE.SpriteMaterial({
+      map: tex,
+      transparent: true,
+      opacity: 0.78,
+      depthWrite: false,
+      depthTest: false,
+      blending: THREE.AdditiveBlending
+    });
+    const sprite = new THREE.Sprite(spriteMat);
+    sprite.scale.set(0.38, 0.19, 1.0);
+    sprite.position.copy(z.n).multiplyScalar(1.03);
+    earth.add(sprite);
+
+    z.canvas = canvas;
+    z.tex = tex;
+    z.sprite = sprite;
+    updateImprint(z);
+
+    // 2. 紧邻左右球皮位置的针尖大小发光小圆点：买方(冰蓝 #38bdf8) / 卖方(熔金 #ffb800) 靶点
+    [[z.bid, ICE], [z.ask, AMBER]].forEach(([a, hex]) => {
+      a.dotSize = 3.2; a.dotOp = 1.0;
+      a.dotMat = addDot(a.n.clone().multiplyScalar(1.004), hex, a.dotSize, a.dotOp, 5);
+      a.ring = addRing({ n: a.n, u: z.u, v: z.v }, hex, 0.018, 0.75);
+    });
+  });
+
+  function setTicker(sym, price, chgPct) {
+    const z = bySym[sym]; if (!z) return;
+    z.price = price;
+    if (chgPct != null) {
+      z.chg = chgPct;
+      z.heat = clamp(Math.abs(chgPct) / 6, 0, 1);
+    }
+    updateImprint(z);
+  }
+/* ---------- 相机 / 地球状态 ---------- */
+  const camW = new V3(), camLocal = new V3(), eC = new V3();
+  const tA = new V3(), tB = new V3(), tC = new V3(), center = new V3();
+  const q1 = new V3(), q2 = new V3(), q3 = new V3(), q4 = new V3();
+  function syncCam() {
+    root.updateMatrixWorld(true);
+    camera.getWorldPosition(camW); camLocal.copy(camW); root.worldToLocal(camLocal);
+  }
+  function syncEarth() {
+    root.updateMatrixWorld(true);
+    earth.getWorldPosition(eC); root.worldToLocal(eC);
+  }
+  syncCam(); syncEarth();
+
+  function anchorRoot(a, out) { out.copy(a.local); earth.localToWorld(out); return root.worldToLocal(out); }
+  function angleToFront(z) {
+    const target = Math.atan2(camLocal.x, camLocal.z) - Math.atan2(z.n.x, z.n.z);
+    const d = target - earth.rotation.y;
+    return Math.atan2(Math.sin(d), Math.cos(d));
+  }
+
+  /* ---------- 流光粒子束: 饱满高亮高弧线流星 (140粒子) ---------- */
+  const P = 140, TAIL = 0.24;
+  const beamGeo = (() => {
+    const g = new THREE.BufferGeometry(), s = new Float32Array(P), j = new Float32Array(P * 3);
+    for (let i = 0; i < P; i++) {
+      s[i] = Math.pow(i / (P - 1), 1.35);
+      j[i * 3] = Math.random() * 2 - 1; j[i * 3 + 1] = Math.random() * 2 - 1; j[i * 3 + 2] = Math.random() * 2 - 1;
+    }
+    g.setAttribute('position', new THREE.BufferAttribute(new Float32Array(P * 3), 3));
+    g.setAttribute('aS', new THREE.BufferAttribute(s, 1));
+    g.setAttribute('aJ', new THREE.BufferAttribute(j, 3));
+    return g;
+  })();
+  const makeBeam = () => {
+    const mat = new THREE.ShaderMaterial({
+      transparent: true, depthWrite: false, depthTest: false, blending: THREE.AdditiveBlending,
+      uniforms: {
+        P0: { value: new V3() }, P1: { value: new V3() }, P2: { value: new V3() }, P3: { value: new V3() },
+        uCam: { value: new V3() }, uCen: { value: new V3() }, uR: { value: 1 },
+        uHead: { value: 0 }, uTail: { value: TAIL }, uSize: { value: 3.6 * dpr }, uGain: { value: 1.3 },
+        uHeadC: { value: new THREE.Color() }, uTailC: { value: new THREE.Color() }
+      },
+      vertexShader: `
+        uniform vec3 P0, P1, P2, P3, uHeadC, uTailC, uCam, uCen;
+        uniform float uHead, uTail, uSize, uR;
+        attribute float aS; attribute vec3 aJ; varying vec3 vC; varying float vA;
+        vec3 bez(float t) { float u = 1.0 - t; return u*u*u*P0 + 3.0*u*u*t*P1 + 3.0*u*t*t*P2 + t*t*t*P3; }
+        void main() {
+          float t = uHead - aS * uTail;
+          if (t < 0.0 || t > 1.0) {
+            gl_Position = vec4(2.0, 2.0, 2.0, 1.0); gl_PointSize = 0.0; vA = 0.0; vC = vec3(0.0); return;
+          }
+          vec3 p = bez(t);
+          p += aJ * (0.002 + 0.018 * aS) * (1.0 - 0.85 * smoothstep(0.8, 1.0, t));
+
+          // 防穿模解析式球体遮挡
+          vec3 d = p - uCam; float L = length(d); vec3 dir = d / L;
+          vec3 oc = uCam - uCen;
+          float b = dot(oc, dir), c = dot(oc, oc) - uR * uR * 0.99, disc = b * b - c;
+          float occ = 0.0;
+          if (disc > 0.0) { float t1 = -b - sqrt(disc); occ = step(0.0, t1) * smoothstep(0.0, 0.05 * uR, L - t1); }
+
+          float h = pow(1.0 - aS, 2.0);
+          float head = 1.0 - step(0.0006, aS);
+          vA = (1.0 - occ) * (0.15 + 0.85 * h) * smoothstep(0.0, 0.06, t);
+          vC = mix(uHeadC, uTailC, pow(aS, 0.55));
+          gl_PointSize = uSize * (0.4 + 0.85 * h) * (1.0 + 1.6 * head);
+          gl_Position = projectionMatrix * modelViewMatrix * vec4(p, 1.0);
+        }`,
+      fragmentShader: `
+        uniform float uGain; varying vec3 vC; varying float vA;
+        void main() {
+          float d = length(gl_PointCoord - 0.5) * 2.0;
+          if (d > 1.0) discard;
+          float a = exp(-d * d * 3.0) * (1.0 - smoothstep(0.7, 1.0, d));
+          gl_FragColor = vec4(vC, a * vA * uGain);
+        }`
+    });
+    const pts = new THREE.Points(beamGeo, mat);
+    pts.frustumCulled = false; pts.visible = false; pts.renderOrder = 6; root.add(pts);
+  
+  return {
+ pts, mat, active: false, age: 0, dur: 2.6, zone: null, anchor: null, side: 'buy',
+             strength: 1, dir: 1, arc: 1, hit: false, ambient: false };
+  };
+  const beams = Array.from({ length: maxBeams + 2 }, makeBeam);
+  const activeCount = () => beams.reduce((n, b) => n + (b.active ? 1 : 0), 0);
+  const busy = a => beams.some(b => b.active && b.anchor === a);
+
+  /* ---------- 锚点同心圆能量涟漪 ---------- */
+  const ripples = Array.from({ length: 32 }, () => {
+    const mat = ringMat(ICE, 0.01, 0);
+    const m = new THREE.LineLoop(ringGeo, mat);
+    m.frustumCulled = false; m.visible = false; m.renderOrder = 7; earth.add(m);
+  
+  return {
+ m, mat, active: false, t: 0, delay: 0, dur: 1.2, maxA: 0.08 };
+  });
+  function spawnRipples(a, side, s) {
+    for (let k = 0; k < 2; k++) {
+      const r = ripples.find(r => !r.active); if (!r) return;
+      frame(r.mat, a);
+      if (side === 'whale' || side === 'whale_sell' || side === 'red') {
+        r.mat.uniforms.uC.value.set(0xff3b5c);
+      } else if (side === 'sell') {
+        r.mat.uniforms.uC.value.set(AMBER);
+      } else {
+        r.mat.uniforms.uC.value.set(ICE);
+      }
+      r.active = true; r.t = 0; r.delay = k * 0.18; r.dur = 1.3 + 0.4 * s; r.maxA = 0.06 + 0.05 * s;
+    }
+  }
+
+  /* ---------- 注入:排队 + 4~6 束并发调度 ---------- */
+  const queue = []; let lastSpawn = 0, nextGap = 180;
+  function inject(sym, side = 'buy', strength = 0.7, opts = {}) {
+    const z = bySym[sym]; if (!z) return false;
+    const isSellSide = (side === 'sell' || side === 'whale' || side === 'whale_sell' || side === 'red');
+    const a = isSellSide ? z.ask : z.bid;
+    const now = performance.now();
+    if (now - a.last < 180) return false;
+    strength = clamp(strength, 0.2, 1);
+    if (queue.length >= 16) queue.shift();
+    a.last = now;
+    queue.push({ z, a, side, strength, ambient: !!opts.ambient, t: now });
+    return true;
+  }
+  function spawn(req) {
+    const b = beams.find(b => !b.active); if (!b) return false;
+    const { z, a, side, strength } = req, u = b.mat.uniforms;
+    b.active = true; b.zone = z; b.anchor = a; b.side = side; b.strength = strength;
+    b.ambient = req.ambient; b.hit = false; b.age = 0;
+    // 飞行推进速度调慢 50% (耗时约 4.8s ~ 6.5s, 轨迹从容大气)
+    b.dur = 4.8 + (1 - strength) * 1.5 + Math.random() * 0.8;
+    b.dir = 1;
+    b.arc = (Math.random() < 0.5 ? -1 : 1) * (0.65 + Math.random() * 0.55);
+
+    // 光束颜色配置
+    if (side === 'whale' || side === 'whale_sell' || side === 'red') {
+      u.uHeadC.value.set(0xffffff); // 炽烈耀白核心
+      u.uTailC.value.set(0xff3b5c); // 鲸鱼大额抛压赤红尾曳 (#ff3b5c)
+      u.uGain.value = 2.2 * (0.8 + 0.4 * strength);
+    } else if (side === 'whale_buy') {
+      u.uHeadC.value.set(0xffffff); // 耀白核
+      u.uTailC.value.set(0x38bdf8); // 鲸鱼大额吃进极光蓝
+      u.uGain.value = 2.0 * (0.8 + 0.4 * strength);
+    } else if (side === 'sell') {
+      u.uHeadC.value.set(AMBER);
+      u.uTailC.value.set(ORANGE);
+      u.uGain.value = 1.35 * (0.7 + 0.3 * strength) * (b.ambient ? 0.9 : 1.0);
+    } else { // buy
+      u.uHeadC.value.set(WHITE);
+      u.uTailC.value.set(ICE);
+      u.uGain.value = 1.35 * (0.7 + 0.3 * strength) * (b.ambient ? 0.9 : 1.0);
+    }
+
+    // 起点推远至深空外围：半径 6.0 ~ 8.0 倍地球半径 (对应世界坐标系半径 18 ~ 24)
+    anchorRoot(a, q1).sub(eC); const R = q1.length(); q1.divideScalar(R);
+    q2.set(q1.z, 0, -q1.x); if (q2.lengthSq() < 1e-4) q2.set(1, 0, 0); q2.normalize();
+    const launchDist = (6.0 + Math.random() * 2.2) * R;
+    q3.copy(q1)
+      .addScaledVector(UP, side === 'buy' ? -0.85 : 0.85)
+      .addScaledVector(q2, (Math.random() - 0.5) * 1.5)
+      .normalize();
+    u.P0.value.copy(eC).addScaledVector(q3, launchDist);
+    placeBeam(b);
+    b.pts.visible = true;
+    lastSpawn = performance.now(); nextGap = 160 + Math.random() * 180;
+    return true;
+  }
+  // 每帧重算 P3(= 锚点此刻的位置)、P2、P1,让弧线末端始终咬住锚点，并呈现大幅舒展高抛物线
+  function placeBeam(b) {
+    const u = b.mat.uniforms;
+    anchorRoot(b.anchor, u.P3.value);
+    q1.copy(u.P3.value).sub(eC); const R = q1.length(); q1.divideScalar(R);      // 锚点外法线
+    q2.set(q1.z, 0, -q1.x); if (q2.lengthSq() < 1e-4) q2.set(1, 0, 0); q2.normalize();
+
+    q3.copy(u.P3.value).sub(u.P0.value);
+    const chordLen = q3.length();
+    q4.crossVectors(q3, UP); if (q4.lengthSq() < 1e-4) q4.set(1, 0, 0); q4.normalize();
+
+    // 拱高外推向量：指向 P0 与 P3 中点偏离地心的方向
+    const radArch = new V3().addVectors(u.P0.value, u.P3.value).multiplyScalar(0.5).sub(eC).normalize();
+
+    // P1: 大幅拉高控制点拱高，舒展大气的深空高弧线轨迹
+    u.P1.value.copy(u.P0.value)
+      .addScaledVector(q3, 0.35)
+      .addScaledVector(radArch, chordLen * 0.32)
+      .addScaledVector(q4, b.arc * chordLen * 0.22);
+
+    // P2: 接近地球时以切向角度优美俯冲注入锚点
+    u.P2.value.copy(u.P3.value)
+      .addScaledVector(q1, R * 2.3)
+      .addScaledVector(q2, -b.dir * 0.85 * R)
+      .addScaledVector(UP, (b.side === 'buy' ? -0.35 : 0.35) * R);
+
+    u.uCam.value.copy(camLocal); u.uCen.value.copy(eC); u.uR.value = R;
+  }
+  function onHit(b, interacting) {
+    b.hit = true;
+    const a = b.anchor, z = b.zone, u = b.mat.uniforms;
+    a.flash = (b.side === 'red' || b.side === 'whale') ? 1.5 : 1.0;
+    z.flash = Math.max(z.flash, 0.75);
+    spawnRipples(a, b.side, b.strength);
+  }
+  function schedule(paused) {
+    const now = performance.now();
+    while (queue.length && now - queue[0].t > 3000) queue.shift();
+    if (paused) return;
+    const n = activeCount();
+    if (n >= maxBeams || now - lastSpawn < nextGap) return;
+
+    // 优先从队列调度
+    const qi = queue.findIndex(r => !busy(r.a));
+    if (qi >= 0) { spawn(queue.splice(qi, 1)[0]); return; }
+
+    // 保持屏幕上始终有 4 ~ 6 束饱满深空流星光束注入三大主核
+    if (autoPulse && n < 6 && now - lastSpawn > 120) {
+      const candidates = [];
+      Z.forEach(z => {
+        if (!busy(z.bid)) candidates.push({ z, a: z.bid, side: 'buy' });
+        if (!busy(z.ask)) candidates.push({ z, a: z.ask, side: 'sell' });
+      });
+      if (candidates.length) {
+        const c = candidates[(Math.random() * candidates.length) | 0];
+        c.a.last = now;
+        spawn({ z: c.z, a: c.a, side: c.side, strength: 0.45 + Math.random() * 0.45, ambient: true });
+      }
+    }
+  }
+
+  /* ---------- 朝向 / 全息印记背面平滑淡出 ---------- */
+  function updateFacing() {
+    earth.getWorldPosition(center);
+    Z.forEach(z => {
+      tA.copy(z.n); earth.localToWorld(tA);
+      tB.copy(tA).sub(center).normalize();
+      tC.copy(camW).sub(tA).normalize();
+      z.facing = tB.dot(tC);
+    });
+  }
+  function updateImprintsFacing() {
+    Z.forEach(z => {
+      const fade = sstep(0.02, 0.28, z.facing);
+      if (z.sprite) {
+        z.sprite.material.opacity = 0.78 * fade;
+        z.sprite.visible = fade > 0.005;
+      }
+      [z.bid, z.ask].forEach(a => {
+        if (a.dotMat) {
+          a.dotMat.uniforms.uOp.value = Math.min(1, a.dotOp + a.flash * 0.9) * fade;
+        }
+        if (a.ring) {
+          a.ring.material.uniforms.uOp.value = a.ring.userData.op * fade;
+          a.ring.visible = fade > 0.005;
+        }
+      });
+    });
+  }
+/* ---------- 主更新 ---------- */
+  function update(dt, { paused = false, interacting = false } = {}) {
+    dt = Math.min(dt, 0.05);
+    const sdt = paused ? 0 : dt;
+    syncCam();
+
+    // 匀速、连续平滑的 360° 单向自转 (约 22 秒优雅转完一整圈，绝无左右摇晃)
+    if (sdt > 0) {
+      const ROT_SPEED = (2.0 * Math.PI) / 22.0; // 22 秒匀速单向完整转完 360 度
+      earth.rotation.y += ROT_SPEED * sdt;
+    }
+
+    syncEarth();
+    updateFacing();
+    schedule(paused);
+
+    beams.forEach(b => {
+      if (!b.active) return;
+      b.age += sdt;
+      const p = b.age / b.dur;
+      if (p >= 1) { b.active = false; b.pts.visible = false; return; }
+      const head = Math.pow(p, 1.25) * (1 + TAIL);
+      b.mat.uniforms.uHead.value = head;
+      placeBeam(b);
+      if (!b.hit && head >= 1) onHit(b, interacting);
+    });
+
+    ripples.forEach(r => {
+      if (!r.active) return;
+      r.t += sdt;
+      const l = (r.t - r.delay) / r.dur;
+      if (l < 0) { r.m.visible = false; return; }
+      if (l >= 1) { r.active = false; r.m.visible = false; return; }
+      r.m.visible = true;
+      r.mat.uniforms.uA.value = 0.006 + r.maxA * (1 - (1 - l) * (1 - l));
+      r.mat.uniforms.uOp.value = Math.pow(1 - l, 1.6) * 0.8;
+    });
+
+    Z.forEach(z => {
+      z.flash = Math.max(0, z.flash - dt * 1.6);
+      if (z.core) {
+        z.core.material.uniforms.uA.value = z.core.userData.a * (1 + 0.4 * z.flash);
+        z.core.material.uniforms.uOp.value = Math.min(1, z.core.userData.op + z.flash * 0.5);
+      }
+      if (z.outer) z.outer.material.uniforms.uSpin.value += sdt * 0.5;
+      if (z.halo) z.halo.material.uniforms.uSpin.value -= sdt * 0.2;
+      [z.bid, z.ask].forEach(a => {
+        a.flash = Math.max(0, a.flash - dt * 2.2);
+        if (a.dotMat) {
+          a.dotMat.uniforms.uOp.value = Math.min(1, a.dotOp + a.flash * 0.9);
+          a.dotMat.uniforms.uS.value = a.dotSize * dpr * (1 + 0.9 * a.flash);
+        }
+      });
+    });
+
+    updateImprintsFacing();
+  }
+
+  /* ---------- 币安数据 (仅订阅三大核心战区) ---------- */
+  function connectBinance({ base = 'wss://stream.binance.com:9443', whaleScale = 1 } = {}) {
+    const streams = Z.flatMap(z => [`${z.pair}@miniTicker`, `${z.pair}@aggTrade`]).join('/');
+    let ws, dead = false;
+    const open = () => {
+      try {
+        ws = new WebSocket(`${base}/stream?streams=${streams}`);
+        ws.onopen = () => {
+          if (window._setLiveStatus) window._setLiveStatus(true);
+        };
+        ws.onmessage = e => {
+          try {
+            const msg = JSON.parse(e.data);
+            const d = msg.data; if (!d) return;
+            const z = byPair[String(d.s).toLowerCase()]; if (!z) return;
+            if (d.e === '24hrMiniTicker') {
+              const p = +d.c, chg = (+d.c / +d.o - 1) * 100;
+              if (window._syncMarketPrice) {
+                window._syncMarketPrice(z.sym, p, chg);
+              } else {
+                setTicker(z.sym, p, chg);
+              }
+            } else if (d.e === 'aggTrade') {
+              const notional = +d.p * +d.q, thr = z.thr * whaleScale;
+              if (notional >= thr) {
+                // 鲸鱼大单实时推入 Whale Radar 列表并触发高亮红光束/极光蓝
+                const item = {
+                  id: String(d.a || Date.now()),
+                  sym: z.sym,
+                  price: +d.p,
+                  val: notional,
+                  side: d.m ? 'sell' : 'buy',
+                  time: new Date(d.T || Date.now()).toTimeString().slice(0, 8),
+                  t: d.T || Date.now()
+                };
+                if (!seenTradeIds.has(item.id)) {
+                  seenTradeIds.add(item.id);
+                  whaleTrades.unshift(item);
+                  if (whaleTrades.length > 5) whaleTrades = whaleTrades.slice(0, 5);
+                  renderWhaleList();
+                }
+                inject(z.sym, d.m ? 'red' : 'whale_buy', 0.5 + Math.min(0.5, Math.log10(notional / thr) * 0.45));
+              }
+            }
+          } catch(err) {}
+        };
+        ws.onclose = () => { if (!dead) setTimeout(open, 3000); };
+        ws.onerror = () => { try { ws.close(); } catch(err) {} };
+      } catch(e) {}
+    };
+    open();
+    return () => { dead = true; ws && ws.close(); };
+  }
+
+  // 点击 3D 地球全息印记直接聚焦对应币种
+  const raycaster = new THREE.Raycaster();
+  const mouse = new THREE.Vector2();
+  let ptrDownPos = { x: 0, y: 0 };
+  renderer.domElement.addEventListener('pointerdown', e => {
+    ptrDownPos = { x: e.clientX, y: e.clientY };
+  });
+  renderer.domElement.addEventListener('pointerup', e => {
+    if (Math.hypot(e.clientX - ptrDownPos.x, e.clientY - ptrDownPos.y) > 6) return;
+    const rect = renderer.domElement.getBoundingClientRect();
+    mouse.x = ((e.clientX - rect.left) / rect.width) * 2 - 1;
+    mouse.y = -((e.clientY - rect.top) / rect.height) * 2 + 1;
+    raycaster.setFromCamera(mouse, camera);
+    const sprites = Z.map(z => z.sprite).filter(Boolean);
+    const hits = raycaster.intersectObjects(sprites);
+    if (hits.length > 0) {
+      const hitSprite = hits[0].object;
+      const targetZ = Z.find(z => z.sprite === hitSprite);
+      if (targetZ) {
+        if (typeof window._selectCore === 'function') {
+          window._selectCore(targetZ.sym);
+        } else {
+          focus(targetZ.sym);
+        }
+      }
+    }
+  });
+
+  return {
+    zones: Z, update, inject, setTicker, connectBinance,
+    anchorWorld(sym, side = 'buy', out = new V3()) {        // 调试:取锚点当前世界坐标
+      const z = bySym[sym]; if (!z) return null;
+      out.copy((side === 'buy' ? z.bid : z.ask).local); return earth.localToWorld(out);
+    },
+    focus(sym) {
+      const z = bySym[sym]; if (!z) return;
+      if (typeof window._selectCore === 'function') window._selectCore(sym);
+    },
+    reset() { queue.length = 0; }
+  };
+}
+
+/* ═════════ 3D 主体 ═════════ */
+function init3D(){
+  const T=window.THREE;if(!T)throw new Error('THREE 未加载');
+  const canvas=$('#gl');
+  const DPR=Math.min(window.devicePixelRatio||1,2);
+  const renderer=new T.WebGLRenderer({canvas:canvas,antialias:true,powerPreference:'high-performance'});
+  if(!renderer.getContext())throw new Error('WebGL 不可用');
+  renderer.setPixelRatio(DPR);renderer.setSize(innerWidth,innerHeight,false);renderer.setClearColor(0x01050b,1);
+  renderer.toneMappingExposure = 0.9;
+  const scene=new T.Scene();
+  const camera=new T.PerspectiveCamera(42,innerWidth/innerHeight,.1,1200);
+  const ADD=T.AdditiveBlending;
+  const timeU={value:0};
+  const safe=(name,fn)=>{try{return fn();}catch(e){console.warn('[3D] '+name+' 已跳过:',e);}};
+  let sky=null;
+
+  /* —— 辅助 —— */
+  function glowTex(stops){
+    const c=document.createElement('canvas');c.width=c.height=128;const x=c.getContext('2d');
+    const g=x.createRadialGradient(64,64,0,64,64,64);stops.forEach(s=>g.addColorStop(s[0],s[1]));
+    x.fillStyle=g;x.fillRect(0,0,128,128);return new T.CanvasTexture(c);
+  }
+  const sprite=(tex,scale,op)=>{const s=new T.Sprite(new T.SpriteMaterial({map:tex,blending:ADD,depthWrite:false,transparent:true,opacity:op}));s.scale.set(scale,scale,1);return s;};
+
+  /* —— 深空星云天幕 —— */
+  safe('sky',()=>{
+    const m=new T.Mesh(new T.SphereGeometry(600,40,20),new T.ShaderMaterial({side:T.BackSide,depthWrite:false,uniforms:{uTime:timeU},
+      vertexShader:'varying vec3 vP;void main(){vP=normalize(position);gl_Position=projectionMatrix*modelViewMatrix*vec4(position,1.);}',
+      fragmentShader:[
+      'uniform float uTime;varying vec3 vP;',
+      'float h(vec3 p){p=fract(p*.3183099+.1);p*=17.;return fract(p.x*p.y*p.z*(p.x+p.y+p.z));}',
+      'float n(vec3 x){vec3 i=floor(x),f=fract(x);f=f*f*(3.-2.*f);',
+      ' return mix(mix(mix(h(i),h(i+vec3(1,0,0)),f.x),mix(h(i+vec3(0,1,0)),h(i+vec3(1,1,0)),f.x),f.y),',
+      '            mix(mix(h(i+vec3(0,0,1)),h(i+vec3(1,0,1)),f.x),mix(h(i+vec3(0,1,1)),h(i+vec3(1,1,1)),f.x),f.y),f.z);}',
+      'float fbm(vec3 p){float a=.5,s=0.;for(int i=0;i<4;i++){s+=a*n(p);p*=2.03;a*=.5;}return s;}',
+      'void main(){',
+      ' vec3 d=normalize(vP);',
+      ' float band=exp(-pow(dot(d,normalize(vec3(.3,.8,.5)))*3.0,2.));',
+      ' float c1=fbm(d*2.4+vec3(0.,0.,uTime*.002));',
+      ' float c2=fbm(d*5.0+7.3);',
+      ' vec3 col=vec3(.002,.005,.012);',
+      ' col+=vec3(.02,.10,.18)*pow(c1,2.2)*.9;',
+      ' col+=vec3(.02,.04,.12)*pow(c2,2.)*.7;',
+      ' col+=vec3(.10,.30,.42)*band*pow(c1,1.6)*.9;',
+      ' col+=vec3(.28,.17,.05)*band*pow(c2,3.)*.6;',
+      ' col+=vec3(.5,.7,.85)*band*band*pow(c1,3.)*.4;',
+      ' gl_FragColor=vec4(col,1.);}'].join('\n')}));
+    m.renderOrder=-10;scene.add(m);sky=m;
+  });
+
+  /* —— 星点 (含银河带) + 少量亮星 —— */
+  let stars=null;
+  safe('stars',()=>{
+    const n=6500,pos=new Float32Array(n*3),col=new Float32Array(n*3),sz=new Float32Array(n),ph=new Float32Array(n);
+    const bandN=new T.Vector3(.3,.8,.5).normalize(),d=new T.Vector3();
+    for(let i=0;i<n;i++){
+      const u=Math.random()*2-1,a=Math.random()*6.283,s=Math.sqrt(1-u*u);
+      d.set(s*Math.cos(a),u,s*Math.sin(a));
+      if(i<n*.42){d.addScaledVector(bandN,-d.dot(bandN)*.88).normalize();}
+      d.multiplyScalar(300+Math.random()*80);
+      pos[i*3]=d.x;pos[i*3+1]=d.y;pos[i*3+2]=d.z;
+      const r=Math.random();
+      const c=r<.45?[.85,.95,1]:r<.75?[1,1,1]:r<.94?[.55,.85,1]:[1,.78,.4];
+      col[i*3]=c[0];col[i*3+1]=c[1];col[i*3+2]=c[2];
+      sz[i]=1+Math.pow(Math.random(),3)*3;ph[i]=Math.random()*6.283;
+    }
+    const g=new T.BufferGeometry();
+    g.setAttribute('position',new T.BufferAttribute(pos,3));
+    g.setAttribute('aCol',new T.BufferAttribute(col,3));
+    g.setAttribute('aSize',new T.BufferAttribute(sz,1));
+    g.setAttribute('aPhase',new T.BufferAttribute(ph,1));
+    stars=new T.Points(g,new T.ShaderMaterial({transparent:true,depthWrite:false,blending:ADD,
+      uniforms:{uTime:timeU,uPx:{value:DPR}},
+      vertexShader:'attribute vec3 aCol;attribute float aSize,aPhase;uniform float uTime,uPx;varying vec3 vC;varying float vA;void main(){vC=aCol;vA=.55+.45*sin(uTime*(.6+fract(aPhase)*1.6)+aPhase);gl_PointSize=aSize*uPx;gl_Position=projectionMatrix*modelViewMatrix*vec4(position,1.);}',
+      fragmentShader:'varying vec3 vC;varying float vA;void main(){float d=length(gl_PointCoord-.5);if(d>.5)discard;gl_FragColor=vec4(vC,smoothstep(.5,0.,d)*vA);}'}));
+    stars.frustumCulled=false;scene.add(stars);
+    const flare=glowTex([[0,'rgba(255,255,255,1)'],[.2,'rgba(190,235,255,.5)'],[1,'rgba(0,0,0,0)']]);
+    const flareA=glowTex([[0,'rgba(255,240,210,1)'],[.2,'rgba(255,190,90,.45)'],[1,'rgba(0,0,0,0)']]);
+    for(let i=0;i<16;i++){
+      const u=Math.random()*2-1,a=Math.random()*6.283,s=Math.sqrt(1-u*u),R=320;
+      const sp=sprite(i%5===0?flareA:flare,5+Math.random()*7,.75);
+      sp.position.set(R*s*Math.cos(a),R*u,R*s*Math.sin(a));scene.add(sp);
+    }
+  });
+
+  /* —— 全息天球经纬网 —— */
+  safe('celestial grid',()=>{
+    const lineMat2=(c,o)=>new T.LineBasicMaterial({color:c,transparent:true,opacity:o,blending:ADD,depthWrite:false});
+    const R=140,pts=[],seg=(a,b)=>pts.push(a,b);
+    [-60,-30,0,30,60].forEach(lat=>{
+      const y=Math.sin(lat*Math.PI/180)*R,r=Math.cos(lat*Math.PI/180)*R;
+      for(let i=0;i<96;i++){const a0=i/96*6.2832,a1=(i+1)/96*6.2832;
+        seg(new T.Vector3(Math.cos(a0)*r,y,Math.sin(a0)*r),new T.Vector3(Math.cos(a1)*r,y,Math.sin(a1)*r));}
+    });
+    for(let m=0;m<12;m++){const a=m/12*6.2832;
+      for(let i=0;i<48;i++){const p0=-Math.PI/2+i/48*Math.PI,p1=-Math.PI/2+(i+1)/48*Math.PI;
+        seg(new T.Vector3(Math.cos(a)*Math.cos(p0)*R,Math.sin(p0)*R,Math.sin(a)*Math.cos(p0)*R),
+            new T.Vector3(Math.cos(a)*Math.cos(p1)*R,Math.sin(p1)*R,Math.sin(a)*Math.cos(p1)*R));}}
+    const l=new T.LineSegments(new T.BufferGeometry().setFromPoints(pts),lineMat2(0x7fdcf0,.06));
+    l.rotation.set(.3,0,.2);scene.add(l);
+  });
+
+  /* —— 创建全息地球场景 —— */
+  // 用 POLYS 多边形掩码生成 isLand
+  const POLYS=[
+    [[-168,66],[-141,70],[-110,72],[-85,70],[-78,62],[-62,58],[-56,50],[-66,44],[-76,36],[-81,30],[-80,25],[-90,29],[-97,26],[-97,20],[-90,21],[-87,16],[-83,10],[-78,8],[-86,12],[-92,15],[-105,20],[-110,24],[-114,31],[-118,34],[-124,40],[-124,48],[-135,58],[-150,61],[-165,60]],
+    [[-78,8],[-72,12],[-62,10],[-52,5],[-35,-6],[-39,-15],[-48,-26],[-58,-38],[-66,-46],[-69,-54],[-74,-50],[-73,-40],[-71,-28],[-70,-18],[-76,-14],[-81,-5],[-80,2]],
+    [[-9,38],[-9,43],[-2,44],[-4,48],[3,51],[8,54],[10,58],[5,62],[15,69],[28,71],[42,67],[60,69],[80,73],[105,78],[140,73],[160,70],[180,68],[180,65],[170,60],[163,58],[156,51],[142,54],[140,48],[135,43],[129,35],[126,38],[122,40],[121,31],[120,24],[110,20],[107,17],[109,12],[105,9],[100,13],[100,3],[104,1],[98,8],[97,17],[92,22],[88,22],[80,15],[77,8],[73,17],[70,22],[62,25],[57,25],[56,27],[50,30],[48,29],[52,24],[56,22],[52,16],[44,12],[43,15],[39,21],[35,28],[34,31],[35,36],[28,37],[26,40],[23,37],[19,42],[13,45],[16,40],[10,44],[3,43],[-1,37],[-5,36]],
+    [[-17,21],[-10,30],[-6,36],[10,37],[11,33],[20,31],[32,31],[34,28],[38,20],[43,12],[51,12],[40,-3],[40,-15],[35,-24],[32,-29],[20,-35],[18,-33],[12,-18],[13,-8],[9,0],[9,4],[-5,5],[-13,8],[-17,14]],
+    [[114,-22],[122,-18],[130,-12],[137,-12],[142,-11],[146,-19],[153,-26],[150,-37],[141,-38],[131,-31],[115,-34]],
+    [[-73,78],[-55,82],[-20,82],[-20,70],[-43,60],[-52,66],[-60,76]],
+    [[-5,50],[1,51],[-2,57],[-5,58],[-6,54]],
+    [[130,31],[135,34],[141,38],[142,44],[140,41],[136,36]]
+  ];
+  // 把多边形掩码烘焙成 isLand(lon,lat)
+  const LAND_W=720,LAND_H=360;
+  const landCanvas=document.createElement('canvas');landCanvas.width=LAND_W;landCanvas.height=LAND_H;
+  const lx=landCanvas.getContext('2d');
+  lx.fillStyle='#000';lx.fillRect(0,0,LAND_W,LAND_H);
+  lx.fillStyle='#fff';
+  const LX=lon=>(lon+180)/360*LAND_W,LY=lat=>(90-lat)/180*LAND_H;
+  POLYS.forEach(p=>{lx.beginPath();p.forEach((q,i)=>{i?lx.lineTo(LX(q[0]),LY(q[1])):lx.moveTo(LX(q[0]),LY(q[1]));});lx.closePath();lx.fill();});
+  lx.fillRect(0,LY(-70),LAND_W,LAND_H-LY(-70)); // 南极洲
+  const landData=lx.getImageData(0,0,LAND_W,LAND_H).data;
+  function isLand(lon,lat){
+    const x=Math.min(LAND_W-1,Math.max(0,((lon+180)/360*LAND_W)|0));
+    const y=Math.min(LAND_H-1,Math.max(0,((90-lat)/180*LAND_H)|0));
+    return landData[(y*LAND_W+x)*4]>128;
+  }
+
+  const EARTH_R=3;
+  const holo=createHoloScene({THREE:T,scene,renderer,isLand,radius:EARTH_R,step:1,showMoon:true});
+  const layer=createLiquidityLayer({THREE:T,holo,camera,renderer});
+  const stopWS=layer.connectBinance();
+
+  // 拖拽时暂停"转向战区"，避免和手抢方向
+  let interacting=false;
+  canvas.addEventListener('pointerdown',()=>interacting=true);
+  window.addEventListener('pointerup',()=>interacting=false);
+
+  // 把 layer API 暴露给脚本 1 的 _layerInject / _layerFocus / _layerSetTicker
+  window._layerInject    = (sym,side,ratio) => { try{layer.inject(sym,side,ratio);}catch(e){} };
+  window._layerFocus     = sym => { try{layer.focus(sym);}catch(e){} };
+  window._layerReset     = ()  => { try{layer.reset();}catch(e){} };
+  window._layerSetTicker = (sym, price, chg) => { try{layer.setTicker(sym, price, chg);}catch(e){} };
+
+  // Tab 按钮聚焦
+  document.getElementById('tabs').addEventListener('click', e=>{
+    const b=e.target.closest('button[data-sym]');
+    if(b && window._layerFocus) window._layerFocus(b.dataset.sym);
+  });
+  // 初始聚焦 BTC
+  layer.focus('BTC');
+  const SUN=new T.Vector3(5,1.6,4).normalize();
+  const sun=sprite(glowTex([[0,'rgba(255,255,255,1)'],[.18,'rgba(255,230,180,.6)'],[.5,'rgba(255,160,60,.12)'],[1,'rgba(0,0,0,0)']]),70,.85);
+  sun.position.copy(SUN).multiplyScalar(220);scene.add(sun);
+  const halo=sprite(glowTex([[0,'rgba(170,235,255,.40)'],[.5,'rgba(60,170,220,.08)'],[1,'rgba(0,0,0,0)']]),22,.8);scene.add(halo);
+
+  /* —— 原生相机控制 ——*/
+  const clamp=(v,a,b)=>Math.max(a,Math.min(b,v));
+  const ease=k=>k<.5?4*k*k*k:1-Math.pow(-2*k+2,3)/2;
+  const FIN={th:.6,ph:1.32,r:19};
+  const START={th:FIN.th+.45,ph:1.15,r:30};
+  const cam={th:START.th,ph:START.ph,r:START.r,tth:FIN.th,tph:FIN.ph,tr:FIN.r};
+  let intro={t:0,dur:1.6};
+  function endIntro(){if(intro){intro=null;cam.tth=cam.th;cam.tph=cam.ph;cam.tr=cam.r;}}
+  const VIEWS={front:[1.5,0,19],side:[1.5,Math.PI/2,19],below:[2.15,.35,19],top:[.22,0,19],ref:[1.32,.6,19]};
+  function applyView(name){
+    const v=VIEWS[name];if(!v)return;endIntro();
+    cam.tph=v[0];let d=v[1]-cam.th;d=Math.atan2(Math.sin(d),Math.cos(d));cam.tth=cam.th+d;cam.tr=v[2];
+  }
+  const ptrs=new Map();let pinch=0;
+  const pdist=()=>{const a=Array.from(ptrs.values());return Math.hypot(a[0].x-a[1].x,a[0].y-a[1].y)||1;};
+  canvas.addEventListener('pointerdown',e=>{
+    try{canvas.setPointerCapture(e.pointerId);}catch(x){}
+    ptrs.set(e.pointerId,{x:e.clientX,y:e.clientY});endIntro();canvas.classList.add('drag');
+    if(ptrs.size===2)pinch=pdist();
+  });
+  canvas.addEventListener('pointermove',e=>{
+    const p=ptrs.get(e.pointerId);if(!p)return;
+    const dx=e.clientX-p.x,dy=e.clientY-p.y;p.x=e.clientX;p.y=e.clientY;
+    if(ptrs.size===1){cam.tth-=dx*.0055;cam.tph=clamp(cam.tph-dy*.0055,.12,Math.PI-.12);}
+    else if(ptrs.size===2){const nd=pdist();cam.tr=clamp(cam.tr*pinch/nd,8,60);pinch=nd;}
+  });
+  const pend=e=>{ptrs.delete(e.pointerId);if(!ptrs.size)canvas.classList.remove('drag');};
+  canvas.addEventListener('pointerup',pend);canvas.addEventListener('pointercancel',pend);
+  canvas.addEventListener('wheel',e=>{e.preventDefault();endIntro();cam.tr=clamp(cam.tr*Math.exp(e.deltaY*.0012),8,60);},{passive:false});
+  canvas.addEventListener('dblclick',()=>applyView('ref'));
+
+  /* —— 主循环 —— */
+  let last=performance.now(),Tm=0,erred=false;
+  function frame(now){
+    requestAnimationFrame(frame);
+    try{
+      const rdt=Math.min(.05,(now-last)/1000);last=now;
+      const dt=H.paused?0:rdt;
+      Tm+=dt;timeU.value=Tm;
+
+      if(H.viewReq){applyView(H.viewReq);H.viewReq=null;}
+      if(H.pulseReq){holo.pulse();H.pulseReq=false;}
+
+      // 相机
+      if(intro){
+        intro.t+=rdt/intro.dur;const k=ease(Math.min(1,intro.t));
+        cam.th=START.th+(FIN.th-START.th)*k;cam.ph=START.ph+(FIN.ph-START.ph)*k;cam.r=START.r+(FIN.r-START.r)*k;
+        if(intro.t>=1)intro=null;
+      }else{
+        if(H.autoOrbit&&!ptrs.size)cam.tth+=rdt*.05;
+        const kk=1-Math.exp(-rdt*7);
+        cam.th+=(cam.tth-cam.th)*kk;cam.ph+=(cam.tph-cam.ph)*kk;cam.r+=(cam.tr-cam.r)*kk;
+      }
+      const sp=Math.sin(cam.ph);
+      camera.position.set(cam.r*sp*Math.sin(cam.th),cam.r*Math.cos(cam.ph),cam.r*sp*Math.cos(cam.th));
+      camera.lookAt(0,0,0);
+      if(sky)sky.position.copy(camera.position);
+
+      // 更新全息场景（自转交给 layer 控制，spin:false）
+      holo.update(rdt,{paused:H.paused,spin:false});
+      layer.update(rdt,{paused:H.paused,interacting});
+
+      // ROT 显示
+      const rotEl=$('#rot');if(rotEl)rotEl.textContent=(((holo.earth.rotation.y*180/Math.PI)%360+360)%360).toFixed(1).padStart(5,'0')+'°';
+
+      // 地球光晕脉冲
+      const beat=Math.exp(-((Tm*H.CFG.BPM/60)%1)*6);
+      halo.scale.set(21+1.6*beat,21+1.6*beat,1);
+
+      if(stars)stars.rotation.y+=dt*.002;
+
+      renderer.render(scene,camera);
+    }catch(e){if(!erred){erred=true;console.error('[3D frame]',e);}}
+  }
+  requestAnimationFrame(frame);
+
+  window.addEventListener('resize',()=>{
+    renderer.setSize(innerWidth,innerHeight,false);
+    camera.aspect=innerWidth/innerHeight;camera.updateProjectionMatrix();
+  });
+}
+})();
+</script>
+</body>
+</html>
