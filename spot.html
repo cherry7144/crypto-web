@@ -3,7 +3,7 @@
 <head>
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0" />
-  <title>现货量化监控看板 2.5 · 客观战术执行版</title>
+  <title>现货量化监控看板 2.6 · 极简实战版</title>
   <style>
     :root {
       --bg: #07090e;
@@ -13,15 +13,10 @@
       --border-gold: rgba(245, 158, 11, 0.35);
       --text: #f1f5f9;
       --muted: #8b9bb4;
-      --gold: #f59e0b;
       --gold-light: #fcd34d;
-      --red: #ef4444;
       --red-bg: rgba(239, 68, 68, 0.14);
-      --green: #10b981;
       --green-bg: rgba(16, 185, 129, 0.14);
-      --blue: #3b82f6;
       --blue-bg: rgba(59, 130, 246, 0.14);
-      --amber: #f59e0b;
       --amber-bg: rgba(245, 158, 11, 0.14);
     }
     * { box-sizing: border-box; margin: 0; padding: 0; }
@@ -30,7 +25,7 @@
       color: var(--text);
       font-family: -apple-system, BlinkMacSystemFont, "PingFang SC", "SF Pro Display", sans-serif;
       padding: 18px 24px;
-      line-height: 1.48;
+      line-height: 1.45;
       min-height: 100vh;
     }
     .wrap { max-width: 1440px; margin: 0 auto; }
@@ -47,22 +42,13 @@
       align-items: center;
       gap: 12px;
       margin-bottom: 16px;
-      box-shadow: 0 8px 24px rgba(0,0,0,0.4);
     }
-    .title-group h1 { font-size: 18px; font-weight: 800; color: var(--gold-light); display: flex; align-items: center; gap: 8px; }
+    .title-group h1 { font-size: 18px; font-weight: 800; color: var(--gold-light); }
     .title-group p { font-size: 12px; color: var(--muted); margin-top: 2px; }
     .status-group { display: flex; align-items: center; gap: 12px; flex-wrap: wrap; }
-
-    .master-pill {
-      padding: 6px 14px;
-      border-radius: 999px;
-      font-size: 12.5px;
-      font-weight: 800;
-    }
+    .master-pill { padding: 6px 14px; border-radius: 999px; font-size: 12.5px; font-weight: 800; }
     .pill-red { background: var(--red-bg); color: #fca5a5; border: 1px solid rgba(239,68,68,0.35); }
     .pill-green { background: var(--green-bg); color: #6ee7b7; border: 1px solid rgba(16,185,129,0.35); }
-    .pill-amber { background: var(--amber-bg); color: #fcd34d; border: 1px solid rgba(245,158,11,0.35); }
-
     .sync-txt { font-size: 12px; color: var(--muted); font-family: monospace; }
     .btn-refresh {
       background: linear-gradient(135deg, #3b82f6, #2563eb);
@@ -74,16 +60,14 @@
       font-weight: 700;
       cursor: pointer;
     }
-    .btn-refresh:hover { opacity: 0.92; }
 
     /* BTC 大周期战略关键位雷达 */
     .strategy-box {
       background: var(--card);
       border: 1px solid var(--border-gold);
       border-radius: 16px;
-      padding: 16px 20px;
+      padding: 15px 20px;
       margin-bottom: 18px;
-      box-shadow: 0 6px 20px rgba(0,0,0,0.28);
     }
     .strategy-head {
       display: flex;
@@ -113,37 +97,23 @@
       background: var(--sub);
       border: 1px solid #233044;
       border-radius: 12px;
-      padding: 12px 15px;
+      padding: 11px 14px;
     }
     .zone-top {
       display: flex;
       justify-content: space-between;
       align-items: center;
-      margin-bottom: 5px;
+      margin-bottom: 4px;
       font-size: 12px;
       color: var(--muted);
     }
-    .zone-tag {
-      padding: 2px 8px;
-      border-radius: 5px;
-      font-size: 11px;
-      font-weight: 700;
-    }
-    .zone-price { font-size: 16px; font-weight: 900; font-family: monospace; color: #f8fafc; margin-bottom: 3px; }
+    .zone-tag { padding: 2px 8px; border-radius: 5px; font-size: 11px; font-weight: 700; }
+    .zone-price { font-size: 15.5px; font-weight: 900; font-family: monospace; color: #f8fafc; margin-bottom: 2px; }
     .zone-dist { font-size: 12px; color: var(--muted); font-family: monospace; }
 
-    /* 板块标题 */
-    .sec-title {
-      font-size: 14px;
-      font-weight: 800;
-      color: #e2e8f0;
-      margin: 14px 0 10px;
-      display: flex;
-      align-items: center;
-      gap: 8px;
-    }
+    .sec-title { font-size: 14px; font-weight: 800; color: #e2e8f0; margin: 14px 0 10px; }
 
-    /* 四列等宽网格 */
+    /* 四列极简网格 */
     .coins-grid {
       display: grid;
       grid-template-columns: repeat(4, 1fr);
@@ -163,31 +133,35 @@
       justify-content: space-between;
       transition: border-color 0.25s, box-shadow 0.25s;
     }
-    /* 周末1H短线绿灯呼吸高亮 */
-    .coin-card.scalp-active {
+    .coin-card.signal-active {
       border-color: #10b981;
-      box-shadow: 0 0 18px rgba(16, 185, 129, 0.22);
+      box-shadow: 0 0 18px rgba(16, 185, 129, 0.24);
     }
 
+    /* 卡片头部：币名 + 价格 + 24h涨跌 */
     .c-head {
       display: flex;
       justify-content: space-between;
-      align-items: baseline;
+      align-items: center;
       padding-bottom: 9px;
-      margin-bottom: 9px;
+      margin-bottom: 10px;
       border-bottom: 1px solid #1e293b;
+      gap: 6px;
     }
     .c-name { display: flex; align-items: baseline; gap: 6px; }
-    .c-name b { font-size: 15.5px; font-weight: 900; color: #fff; }
-    .c-name span { font-size: 11.5px; color: var(--muted); }
-    .c-price { font-size: 15.5px; font-weight: 900; font-family: monospace; color: #f8fafc; }
+    .c-name b { font-size: 16px; font-weight: 900; color: #fff; }
+    .c-name span { font-size: 11px; color: var(--muted); }
+    .c-price-box { text-align: right; font-family: monospace; }
+    .c-price { font-size: 15px; font-weight: 900; color: #f8fafc; }
+    .c-chg { font-size: 11px; font-weight: 700; margin-left: 4px; }
 
+    /* 核心 3 行 */
     .c-row {
       display: flex;
       justify-content: space-between;
       align-items: center;
       font-size: 12px;
-      margin-bottom: 7px;
+      margin-bottom: 8px;
       gap: 6px;
     }
     .c-row span:first-child { color: var(--muted); }
@@ -196,6 +170,7 @@
       border-radius: 5px;
       font-size: 11px;
       font-weight: 700;
+      font-family: monospace;
       white-space: nowrap;
     }
     .b-red { background: var(--red-bg); color: #fca5a5; }
@@ -203,30 +178,22 @@
     .b-blue { background: var(--blue-bg); color: #93c5fd; }
     .b-amber { background: var(--amber-bg); color: #fcd34d; }
 
-    /* 周末1H短线雷达子框 */
-    .scalp-box {
+    /* 底部极简状态条 */
+    .status-strip {
       background: var(--sub);
       border: 1px solid #222e42;
-      border-radius: 9px;
-      padding: 8px 10px;
-      margin-top: 6px;
-    }
-    .scalp-top {
+      border-radius: 8px;
+      padding: 7px 10px;
+      margin-top: 4px;
       display: flex;
       justify-content: space-between;
       align-items: center;
       font-size: 11.5px;
-      margin-bottom: 4px;
-    }
-    .scalp-top span:first-child { color: #cbd5e1; font-weight: 700; }
-    .scalp-bot {
-      display: flex;
-      justify-content: space-between;
-      align-items: center;
-      font-size: 11px;
       font-family: monospace;
-      color: var(--muted);
-      gap: 6px;
+    }
+    .status-strip.lit {
+      background: rgba(16, 185, 129, 0.12);
+      border-color: rgba(16, 185, 129, 0.35);
     }
 
     .footer-rule {
@@ -239,11 +206,10 @@
 </head>
 <body>
   <div class="wrap">
-    <!-- 顶栏 -->
     <div class="top-bar">
       <div class="title-group">
-        <h1>⚡ 现货量化监控看板 2.5 · 客观战术执行版</h1>
-        <p>长线波段双哨兵 + 客观关键位雷达 + 周末 1H 短线解痒（纯现货零杠杆纪律）</p>
+        <h1>⚡ 现货量化监控看板 2.6 · 极简实战版</h1>
+        <p>日线 MA20 定方向 · 4H EMA20 找启动 · 日线 RSI 辨冷暖 · 移动止损护利润</p>
       </div>
       <div class="status-group">
         <span id="masterSwitch" class="master-pill pill-red">🔴 大盘总开关：测算中...</span>
@@ -286,43 +252,62 @@
       </div>
     </div>
 
-    <!-- 压舱石主流仓 -->
     <div class="sec-title">🏛️ 压舱石主流仓（BTC / ETH / SOL / BNB）</div>
     <div id="coreGrid" class="coins-grid"></div>
 
-    <!-- 8 大海选山寨优等生（4x2完美对称） -->
-    <div class="sec-title">🚀 8 大海选山寨优等生（波段 + 1H短线双扫描）</div>
+    <div class="sec-title">🚀 8 大海选山寨优等生（4H 启动 + 日线 RSI 双扫描）</div>
     <div id="altGrid" class="coins-grid"></div>
 
     <div class="footer-rule">
-      🐾 交易铁律：大盘红灯时波段仓空仓喝茶，严格按 $50,400-$55,050 阻力防守减仓、$35,000-$38,000（月线MA120）多重探底分批配置；周末 1H 短线亮绿灯仅限娱乐小仓练盘感（+6%止盈 / -3%铁血止损）。
+      🐾 极简纪律：大盘红灯时波段仓空仓喝茶；单卡亮绿灯（站稳 4H 均线 + 1H 放量突破）再按提示的移动止损锚点介入，单日涨超 +12% 禁追高。
     </div>
   </div>
 
   <script>
     const CORE_COINS = [
-      { sym: 'BTCUSDT', name: 'BTC', tag: '大饼 · 压舱石' },
-      { sym: 'ETHUSDT', name: 'ETH', tag: '以太 · 压舱石' },
-      { sym: 'SOLUSDT', name: 'SOL', tag: '公链核心 · 主力' },
-      { sym: 'BNBUSDT', name: 'BNB', tag: '平台币 · 压舱石' }
+      { sym: 'BTCUSDT', name: 'BTC', tag: '大饼' },
+      { sym: 'ETHUSDT', name: 'ETH', tag: '以太' },
+      { sym: 'SOLUSDT', name: 'SOL', tag: '公链' },
+      { sym: 'BNBUSDT', name: 'BNB', tag: '平台币' }
     ];
 
     const ALT_COINS = [
-      { sym: 'SUIUSDT', name: 'SUI', tag: '新公链龙头' },
-      { sym: 'WLDUSDT', name: 'WLD', tag: 'AI 龙头' },
-      { sym: 'UNIUSDT', name: 'UNI', tag: 'DeFi 龙头' },
-      { sym: 'AAVEUSDT', name: 'AAVE', tag: '借贷龙头' },
-      { sym: 'ARBUSDT', name: 'ARB', tag: 'L2 龙头' },
-      { sym: 'NEARUSDT', name: 'NEAR', tag: '公链优等生' },
-      { sym: 'ONDOUSDT', name: 'ONDO', tag: 'RWA 龙头' },
-      { sym: 'HYPEUSDT', name: 'HYPE', tag: '永续合约龙头' }
+      { sym: 'SUIUSDT', name: 'SUI', tag: '新公链' },
+      { sym: 'WLDUSDT', name: 'WLD', tag: 'AI' },
+      { sym: 'UNIUSDT', name: 'UNI', tag: 'DeFi' },
+      { sym: 'AAVEUSDT', name: 'AAVE', tag: '借贷' },
+      { sym: 'ARBUSDT', name: 'ARB', tag: 'L2' },
+      { sym: 'NEARUSDT', name: 'NEAR', tag: '公链' },
+      { sym: 'ONDOUSDT', name: 'ONDO', tag: 'RWA' },
+      { sym: 'HYPEUSDT', name: 'HYPE', tag: '永续龙头' }
     ];
 
     function fmtPrice(p) {
-      if (p >= 1000) return p.toFixed(2);
+      if (p >= 1000) return p.toFixed(1);
       if (p >= 10) return p.toFixed(2);
-      if (p >= 1) return p.toFixed(4);
       return p.toFixed(4);
+    }
+
+    function calcEMA(closes, period) {
+      const k = 2 / (period + 1);
+      let ema = closes[0];
+      for (let i = 1; i < closes.length; i++) {
+        ema = closes[i] * k + ema * (1 - k);
+      }
+      return ema;
+    }
+
+    function calcRSI(closes, period = 14) {
+      if (closes.length <= period) return 50;
+      let gains = 0, losses = 0;
+      for (let i = closes.length - period; i < closes.length; i++) {
+        const diff = closes[i] - closes[i - 1];
+        if (diff >= 0) gains += diff;
+        else losses -= diff;
+      }
+      if (losses === 0) return 100;
+      const rs = (gains / period) / (losses / period);
+      return 100 - (100 / (1 + rs));
     }
 
     async function fetchCoinMetrics(coin) {
@@ -330,7 +315,7 @@
         const [ticker, d1, h4, h1] = await Promise.all([
           fetch(`https://api.binance.com/api/v3/ticker/24hr?symbol=${coin.sym}`).then(r => r.json()),
           fetch(`https://api.binance.com/api/v3/klines?symbol=${coin.sym}&interval=1d&limit=205`).then(r => r.json()),
-          fetch(`https://api.binance.com/api/v3/klines?symbol=${coin.sym}&interval=4h&limit=25`).then(r => r.json()),
+          fetch(`https://api.binance.com/api/v3/klines?symbol=${coin.sym}&interval=4h&limit=45`).then(r => r.json()),
           fetch(`https://api.binance.com/api/v3/klines?symbol=${coin.sym}&interval=1h&limit=25`).then(r => r.json())
         ]);
 
@@ -340,23 +325,19 @@
         const d1Closes = d1.map(k => parseFloat(k[4]));
         const d1MA20 = d1Closes.slice(-20).reduce((a, b) => a + b, 0) / 20;
         const d1MA200 = d1Closes.slice(-200).reduce((a, b) => a + b, 0) / Math.min(200, d1Closes.length);
+        const d1RSI = calcRSI(d1Closes, 14);
 
-        // 4H 均线与量比
         const h4Closes = h4.map(k => parseFloat(k[4]));
+        const h4Lows = h4.map(k => parseFloat(k[3]));
         const h4Vols = h4.map(k => parseFloat(k[5]));
-        const h4MA20 = h4Closes.slice(-20).reduce((a, b) => a + b, 0) / 20;
-        const h4CurrVol = h4Vols[h4Vols.length - 1];
-        const h4AvgVol = h4Vols.slice(-6, -1).reduce((a, b) => a + b, 0) / 5;
-        const h4VolRatio = h4CurrVol / (h4AvgVol || 1);
+        const h4EMA20 = calcEMA(h4Closes, 20);
+        const h4VolRatio = h4Vols[h4Vols.length - 1] / ((h4Vols.slice(-6, -1).reduce((a, b) => a + b, 0) / 5) || 1);
+        const recentSwingLow = Math.min(...h4Lows.slice(-6));
 
-        // 1H 均线与量比
         const h1Closes = h1.map(k => parseFloat(k[4]));
         const h1Vols = h1.map(k => parseFloat(k[5]));
         const h1MA20 = h1Closes.slice(-20).reduce((a, b) => a + b, 0) / 20;
-        const h1CurrVol = h1Vols[h1Vols.length - 1];
-        const h1AvgVol = h1Vols.slice(-6, -1).reduce((a, b) => a + b, 0) / 5;
-        const h1VolRatio = h1CurrVol / (h1AvgVol || 1);
-        const h1DiffPct = ((price - h1MA20) / h1MA20) * 100;
+        const h1VolRatio = h1Vols[h1Vols.length - 1] / ((h1Vols.slice(-6, -1).reduce((a, b) => a + b, 0) / 5) || 1);
 
         return {
           ...coin,
@@ -365,11 +346,12 @@
           chg24h,
           d1MA20,
           d1MA200,
-          h4MA20,
+          d1RSI,
+          h4EMA20,
           h4VolRatio,
+          recentSwingLow,
           h1MA20,
-          h1VolRatio,
-          h1DiffPct
+          h1VolRatio
         };
       } catch (e) {
         return { ...coin, ok: false };
@@ -378,66 +360,65 @@
 
     function renderCard(d) {
       if (!d.ok) {
-        return `
-          <div class="coin-card">
-            <div class="c-head">
-              <div class="c-name"><b>${d.name}</b><span>${d.tag}</span></div>
-              <div class="c-price">--</div>
-            </div>
-            <div class="c-row"><span>数据获取延迟，请刷新重试</span></div>
-          </div>
-        `;
+        return `<div class="coin-card"><div class="c-head"><div class="c-name"><b>${d.name}</b></div><div>--</div></div></div>`;
       }
 
-      const d1Bias = (((d.price - d.d1MA20) / d.d1MA20) * 100).toFixed(2);
+      const d1Bias = (((d.price - d.d1MA20) / d.d1MA20) * 100).toFixed(1);
+      const h4Bias = (((d.price - d.h4EMA20) / d.h4EMA20) * 100).toFixed(1);
       const aboveD1 = d.price >= d.d1MA20;
-      const aboveH4 = d.price >= d.h4MA20;
-      const h4Strong = aboveH4 && d.h4VolRatio >= 1.2;
+      const aboveH4 = d.price >= d.h4EMA20;
 
+      // 信号启动：站稳 4H EMA20 且 1H 站上均线放量 >= 1.5x 且未过热
       const overheated = d.chg24h >= 12;
-      const scalpGreen = d.price > d.h1MA20 && d.h1VolRatio >= 1.5 && d.chg24h < 12;
+      const isLit = aboveH4 && d.price > d.h1MA20 && d.h1VolRatio >= 1.5 && !overheated;
 
-      const tp = fmtPrice(d.price * 1.06);
-      const sl = fmtPrice(d.price * 0.97);
+      // 移动止损锚点：取 4H EMA20 与近6根4H低点的较高者（略留0.5%缓冲）
+      const trailAnchor = fmtPrice(Math.max(d.h4EMA20 * 0.992, d.recentSwingLow * 0.995));
+
+      let rsiClass = 'b-blue', rsiTag = '中性';
+      if (d.d1RSI <= 30) { rsiClass = 'b-green'; rsiTag = '超卖'; }
+      else if (d.d1RSI >= 70) { rsiClass = 'b-red'; rsiTag = '超买'; }
+
+      const chgColor = overheated ? '#fca5a5' : (d.chg24h >= 0 ? '#6ee7b7' : '#94a3b8');
 
       return `
-        <div class="coin-card ${scalpGreen ? 'scalp-active' : ''}">
+        <div class="coin-card ${isLit ? 'signal-active' : ''}">
           <div>
             <div class="c-head">
               <div class="c-name"><b>${d.name}</b><span>${d.tag}</span></div>
-              <div class="c-price">$${fmtPrice(d.price)}</div>
+              <div class="c-price-box">
+                <span class="c-price">$${fmtPrice(d.price)}</span>
+                <span class="c-chg" style="color:${chgColor};">${d.chg24h >= 0 ? '+' : ''}${d.chg24h.toFixed(1)}%${overheated ? '⚠️' : ''}</span>
+              </div>
             </div>
+
             <div class="c-row">
-              <span>日线生命线 (MA20: ${fmtPrice(d.d1MA20)})</span>
+              <span>日线 MA20 (${fmtPrice(d.d1MA20)})</span>
               <span class="badge ${aboveD1 ? 'b-green' : 'b-red'}">
-                ${aboveD1 ? `均线上方 (+${d1Bias}%)` : `均线下方 (${d1Bias}%)`}
+                ${aboveD1 ? '+' : ''}${d1Bias}%
               </span>
             </div>
+
             <div class="c-row">
-              <span>4H突破与量能 (${d.h4VolRatio.toFixed(2)}x)</span>
-              <span class="badge ${h4Strong ? 'b-green' : 'b-blue'}">
-                ${h4Strong ? '4H站稳 / 放量突破' : aboveH4 ? '4H上方 / 缩量整理' : '4H下方 / 缩量整理'}
+              <span>4H EMA20 (${fmtPrice(d.h4EMA20)})</span>
+              <span class="badge ${aboveH4 ? 'b-green' : 'b-blue'}">
+                ${aboveH4 ? '+' : ''}${h4Bias}% · 量${d.h4VolRatio.toFixed(1)}x
               </span>
             </div>
+
             <div class="c-row">
-              <span>防追高红线 (24h: ${d.chg24h >= 0 ? '+' : ''}${d.chg24h.toFixed(1)}%)</span>
-              <span class="badge ${overheated ? 'b-red' : 'b-green'}">
-                ${overheated ? '涨幅过高禁追' : '安全区'}
+              <span>日线 RSI(14)</span>
+              <span class="badge ${rsiClass}">
+                ${d.d1RSI.toFixed(1)} · ${rsiTag}
               </span>
             </div>
           </div>
 
-          <div class="scalp-box">
-            <div class="scalp-top">
-              <span>🎮 周末1H短线雷达</span>
-              <span style="color:${scalpGreen ? '#6ee7b7' : '#94a3b8'}; font-weight:700;">
-                ${scalpGreen ? '🟢 1H放量突破·可试仓' : '⚪ 1H均线下方 · 喝茶'}
-              </span>
-            </div>
-            <div class="scalp-bot">
-              <span>1H量比: <b style="color:#e2e8f0;">${d.h1VolRatio.toFixed(2)}x</b> (${d.h1DiffPct >= 0 ? '+' : ''}${d.h1DiffPct.toFixed(2)}%)</span>
-              <span>止盈 <b style="color:#6ee7b7;">${tp}</b> / 止损 <b style="color:#fca5a5;">${sl}</b></span>
-            </div>
+          <div class="status-strip ${isLit ? 'lit' : ''}">
+            ${isLit
+              ? `<span style="color:#6ee7b7;font-weight:800;">🟢 放量启动</span><span style="color:#fcd34d;">移动止损: $${trailAnchor}</span>`
+              : `<span style="color:#94a3b8;">⚪ 观望喝茶</span><span style="color:#64748b;">1H量 ${d.h1VolRatio.toFixed(2)}x</span>`
+            }
           </div>
         </div>
       `;
